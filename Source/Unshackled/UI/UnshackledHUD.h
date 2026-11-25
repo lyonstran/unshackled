@@ -88,8 +88,33 @@ public:
         int32 ItemMenuVisibleRows = 12;
         UPROPERTY(EditAnywhere, Category = "Item Menu")
         float ItemMenuPanelWidth = 420.0f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float DialogueMargin = 40.0f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float DialogueBoxHeight = 180.0f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float DialogueTextScale = 1.35f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float DialogueSpeakerScale = 1.6f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float TutorialPanelWidth = 640.0f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float TutorialTopFraction = 0.18f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float CrawlTextScale = 1.6f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float CrawlWidthFraction = 0.6f;
 protected:
         virtual void DrawExtraHUD();
+        void DrawDialogue();
+        void DrawDialogueBox(class UDialogueComponent* Dialogue);
+        void DrawDialogueChoices(class UDialogueComponent* Dialogue, float BoxTop);
+        void DrawTutorialPanel(class UDialogueComponent* Dialogue);
+        void DrawCrawl(class UDialogueComponent* Dialogue);
+        void DrawDialogueHint(class UDialogueComponent* Dialogue);
+        void DrawRevealedLines(TArray<FString> Lines, int32 VisibleCount, float Left, float Top, float Scale, FLinearColor Color);
+        TArray<FString> WrapText(FString Text, float MaxWidth, float Scale);
+        float GetLineHeight(float Scale);
         void DrawGameMenu();
         void DrawItemMenu();
         float DrawItemMenuRows(class UItemMenuComponent* ItemMenu, float CenterX, float Top);

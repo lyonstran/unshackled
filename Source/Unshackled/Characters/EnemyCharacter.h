@@ -12,6 +12,8 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	UPROPERTY(EditAnywhere, Category = "AI")
 	float AttackTriggerDistance = 90.0f;
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float RetargetInterval = 2.0f;
 	UPROPERTY(EditAnywhere, Category = "Loot")
 	bool bIsMiniboss = false;
 	UPROPERTY(EditAnywhere, Category = "Loot")
@@ -19,7 +21,14 @@ public:
 protected:
 	virtual void Die() override;
 	virtual float GetFloorStatScale() const override;
-	AUnshackledCharacterBase* FindClosestTarget();
+	AUnshackledCharacterBase* FindTarget();
+	TArray<AUnshackledCharacterBase*> GetTargetCandidates() const;
+	bool IsValidTarget(AUnshackledCharacterBase* Candidate) const;
+	int32 CountEnemiesOnTarget(AUnshackledCharacterBase* Candidate) const;
+	AUnshackledCharacterBase* ChooseSpreadTarget() const;
+	UPROPERTY()
+	AUnshackledCharacterBase* AssignedTarget = nullptr;
+	float LastTargetPickTime = -1000.0f;
 	void DropLoot();
 	void SpawnMinibossChest();
 	bool HasMinibossChest() const;

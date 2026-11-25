@@ -5,6 +5,7 @@
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "Components/GameMenuComponent.h"
+#include "Components/DialogueComponent.h"
 #include "TitleController.generated.h"
 UCLASS()
 class UNSHACKLED_API ATitleController : public APlayerController
@@ -14,6 +15,8 @@ public:
 	ATitleController();
 	UPROPERTY(VisibleAnywhere, Category = "Menu")
 	UGameMenuComponent* GameMenu;
+	UPROPERTY(VisibleAnywhere, Category = "Menu")
+	UDialogueComponent* Dialogue;
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputMappingContext* MappingContext;
 	UPROPERTY(EditAnywhere, Category = "Input")
@@ -26,6 +29,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
 private:
+	bool IsDialoguePlaying() const;
 	void Navigate(const FInputActionValue& Value);
 	void NavigateReleased(const FInputActionValue& Value);
 	void Confirm(const FInputActionValue& Value);

@@ -3,6 +3,7 @@
 #include "Player/UnshackledPlayerController.h"
 #include "Game/UnshackledGameInstance.h"
 #include "UI/UnshackledHUD.h"
+#include "Components/DialogueComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/PlayerController.h"
@@ -91,6 +92,11 @@ void ARecruitPointActor::ApplyLook()
 void ARecruitPointActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (bWaitingForScene)
+	{
+		UpdateRecruitScene();
+		return;
+	}
 	if (bReady)
 	{
 		if (IsPlayerNearby())
@@ -162,6 +168,10 @@ void ARecruitPointActor::TryRecruit()
 	{
 		return;
 	}
+	if (bWaitingForScene)
+	{
+		return;
+	}
 	if (!IsPlayerNearby())
 	{
 		return;
@@ -175,6 +185,58 @@ void ARecruitPointActor::TryRecruit()
 	if (MemberClass == nullptr)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Recruit point: Member Class is not set"));
+		return;
+	}
+	if (PlayRecruitScene())
+	{
+		return;
+	}
+	FinishRecruit();
+}
+UDialogueComponent* ARecruitPointActor::FindDialogue() const
+{
+	APlayerController* Controller = UGameplayStatics::GetPlayerController(this, 0);
+	if (Controller == nullptr)
+	{
+		return nullptr;
+	}
+	return Controller->FindComponentByClass<UDialogueComponent>();
+}
+bool ARecruitPointActor::PlayRecruitScene()
+{
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue == nullptr)
+	{
+		return false;
+	}
+	FString SceneText = FString::Printf(TEXT("F%d_Recruit"), RecruitFloor);
+	RecruitSceneId = FName(*SceneText);
+	bool bStarted = Dialogue->PlayScene(RecruitSceneId);
+	if (!bStarted)
+	{
+		return false;
+	}
+	bWaitingForScene = true;
+	return true;
+}
+void ARecruitPointActor::UpdateRecruitScene()
+{
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue != nullptr)
+	{
+		if (Dialogue->IsSceneActive(RecruitSceneId))
+		{
+			return;
+		}
+	}
+	bWaitingForScene = false;
+	FinishRecruit();
+}
+void ARecruitPointActor::FinishRecruit()
+{
+	UUnshackledGameInstance* GameInstanceRef = Cast<UUnshackledGameInstance>(GetGameInstance());
+	if (GameInstanceRef == nullptr)
+	{
 		return;
 	}
 	GameInstanceRef->Recruit(RecruitId);

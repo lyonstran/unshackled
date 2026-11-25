@@ -70,6 +70,7 @@ private:
 	bool NeedsConfirmation(EGameMenuOption Option) const;
 	void RunOption(EGameMenuOption Option);
 	void SaveFromMenu();
+	void StartNewGameWithIntro(UUnshackledGameInstance* GameInstanceRef);
 	void AddMenuInput();
 	void RemoveMenuInput();
 	APlayerController* GetOwnerController() const;

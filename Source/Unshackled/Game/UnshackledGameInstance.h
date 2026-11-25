@@ -62,6 +62,16 @@ public:
 	int32 StarterHealthPotions = 2;
 	UPROPERTY(EditAnywhere, Category = "Items")
 	int32 StarterManaPotions = 1;
+	UPROPERTY(EditAnywhere, Category = "Dialogue")
+	FString DialogueTablePath = TEXT("/Game/Data/DT_Dialogue.DT_Dialogue");
+	UPROPERTY(EditAnywhere, Category = "Dialogue")
+	FName IntroSceneId = FName("Intro");
+	UDataTable* GetDialogueTable();
+	FName GetFloorSceneId(FString SceneName) const;
+	bool HasSeenScene(FName SceneId) const;
+	void MarkSceneSeen(FName SceneId);
+	void PrepareNewGame();
+	void OpenOverworld();
 	bool IsLastFloor() const;
 	bool AdvanceFloor();
 	int32 GetFloorsCleared() const;
@@ -123,6 +133,9 @@ private:
 	TArray<int32> FloorStartItemCounts;
 	TArray<FName> FloorStartArtifactIds;
 	TArray<FName> FloorStartEquippedIds;
+	TArray<FName> SeenScenes;
+	UPROPERTY()
+	UDataTable* DialogueTable = nullptr;
 	UPROPERTY()
 	UDataTable* ItemTable = nullptr;
 	UPROPERTY()

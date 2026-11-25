@@ -71,7 +71,7 @@ void AHoundCharacter::MoveToward(FVector Direction)
 void AHoundCharacter::TickSniffing(float DeltaTime)
 {
 	DrawDebugCircle(GetWorld(), GetActorLocation(), SniffRadius, 48, FColor::Yellow, false, 0.0f, 0, 2.0f, FVector(1.0f, 0.0f, 0.0f), FVector(0.0f, 1.0f, 0.0f), false);
-	AUnshackledCharacterBase* Target = FindClosestTarget();
+	AUnshackledCharacterBase* Target = FindTarget();
 	if (Target != nullptr)
 	{
 		float Distance = FVector::Dist2D(GetActorLocation(), Target->GetActorLocation());
@@ -118,7 +118,7 @@ void AHoundCharacter::StartHunting()
 }
 void AHoundCharacter::TickHunting(float DeltaTime)
 {
-	AUnshackledCharacterBase* Target = FindClosestTarget();
+	AUnshackledCharacterBase* Target = FindTarget();
 	if (Target == nullptr)
 	{
 		return;

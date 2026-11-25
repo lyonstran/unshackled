@@ -44,7 +44,7 @@ void ACasterWardenCharacter::TickIdle(float DeltaTime)
 	{
 		return;
 	}
-	AUnshackledCharacterBase* Target = FindClosestTarget();
+	AUnshackledCharacterBase* Target = FindTarget();
 	if (Target == nullptr)
 	{
 		return;

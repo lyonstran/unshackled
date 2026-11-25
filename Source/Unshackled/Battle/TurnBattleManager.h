@@ -11,6 +11,7 @@ class ABossCharacter;
 class ABattleSummonCharacter;
 class AUnshackledCharacterBase;
 class UUnshackledGameInstance;
+class UDialogueComponent;
 struct FActiveItemRow;
 struct FArtifactRow;
 USTRUCT()
@@ -222,6 +223,12 @@ private:
 	float EndTimer = 0.0f;
 	bool bEndHandled = false;
 	bool bWaitingForContinue = false;
+	bool bWinSceneStarted = false;
+	bool bWinScenePlaying = false;
+	FName WinSceneId;
+	UDialogueComponent* FindDialogue() const;
+	void PlayBossIntroScene();
+	bool UpdateWinScene();
 	void CheckDebugKeys();
 	void SpawnMissingParty();
 	void SpawnBossIfMissing();

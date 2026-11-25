@@ -67,7 +67,7 @@ void AHybridFloorDirectorCharacter::MoveToward(FVector Direction)
 }
 void AHybridFloorDirectorCharacter::TickChasing(float DeltaTime)
 {
-	AUnshackledCharacterBase* Target = FindClosestTarget();
+	AUnshackledCharacterBase* Target = FindTarget();
 	if (Target == nullptr)
 	{
 		return;
@@ -95,7 +95,7 @@ void AHybridFloorDirectorCharacter::TickChasing(float DeltaTime)
 }
 void AHybridFloorDirectorCharacter::TickRamWinding(float DeltaTime)
 {
-	AUnshackledCharacterBase* Target = FindClosestTarget();
+	AUnshackledCharacterBase* Target = FindTarget();
 	if (Target == nullptr)
 	{
 		State = EHybridDirectorState::Chasing;
@@ -158,7 +158,7 @@ void AHybridFloorDirectorCharacter::TickRecovering(float DeltaTime)
 }
 void AHybridFloorDirectorCharacter::StartBeamWindup()
 {
-	BeamTarget = FindClosestTarget();
+	BeamTarget = FindTarget();
 	if (BeamTarget == nullptr)
 	{
 		EndCycle();
@@ -180,7 +180,7 @@ bool AHybridFloorDirectorCharacter::EnsureBeamTarget()
 	}
 	if (bNeedsNewTarget)
 	{
-		BeamTarget = FindClosestTarget();
+		BeamTarget = FindTarget();
 	}
 	if (BeamTarget == nullptr)
 	{

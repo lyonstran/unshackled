@@ -29,4 +29,6 @@ public:
 	TArray<FName> ArtifactIds;
 	UPROPERTY(VisibleAnywhere, Category = "Save")
 	TArray<FName> EquippedArtifactIds;
+	UPROPERTY(VisibleAnywhere, Category = "Save")
+	TArray<FName> SeenScenes;
 };

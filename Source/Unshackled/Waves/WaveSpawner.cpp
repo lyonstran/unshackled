@@ -225,7 +225,7 @@ int32 AWaveSpawner::CalculateCount(const FWaveRow& Row)
       {
               PartyMultiplier = 0.5f;
       }
-      float ScaledCount = (float)Row.BaseCount * FloorMultiplier * PartyMultiplier;
+      float ScaledCount = (float)Row.BaseCount * FloorMultiplier * PartyMultiplier * WaveSizeMultiplier;
       int32 FinalCount = FMath::CeilToInt(ScaledCount - 0.001f);
       if (FinalCount < 1)
       {

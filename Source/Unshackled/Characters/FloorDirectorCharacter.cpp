@@ -56,7 +56,7 @@ void AFloorDirectorCharacter::MoveToward(FVector Direction)
 }
 void AFloorDirectorCharacter::TickChasing(float DeltaTime)
 {
-        AUnshackledCharacterBase* Target = FindClosestTarget();
+        AUnshackledCharacterBase* Target = FindTarget();
         if (Target == nullptr)
         {
                 return;
@@ -84,7 +84,7 @@ void AFloorDirectorCharacter::TickChasing(float DeltaTime)
 }
 void AFloorDirectorCharacter::TickWinding(float DeltaTime)
 {
-        AUnshackledCharacterBase* Target = FindClosestTarget();
+        AUnshackledCharacterBase* Target = FindTarget();
         if (Target == nullptr)
         {
                 State = EDirectorState::Chasing;

@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ExitDoorActor.generated.h"
 class AWaveSpawner;
+class UDialogueComponent;
 UCLASS()
 class UNSHACKLED_API AExitDoorActor : public AActor
 {
@@ -52,6 +53,10 @@ public:
 	float GlowSpinSpeed = 90.0f;
 	UPROPERTY(EditAnywhere, Category = "Exit Door")
 	float GlowScale = 0.8f;
+	UPROPERTY(EditAnywhere, Category = "Exit Door")
+	float UnlockShakeDuration = 1.0f;
+	UPROPERTY(EditAnywhere, Category = "Exit Door")
+	float UnlockShakeStrength = 12.0f;
 protected:
 	virtual void BeginPlay() override;
 	void FindSpawner();
@@ -61,6 +66,12 @@ protected:
 	void ShowPrompt() const;
 	void TravelToNextFloor();
 	void ApplyColorToMesh(UStaticMeshComponent* Mesh, FLinearColor Color);
+	void ShakeScreen();
+	UDialogueComponent* FindDialogue() const;
+	bool AskIfReady();
+	void UpdateReadyAnswer();
+	bool bWaitingForAnswer = false;
+	FName ReadySceneId;
 	bool bUnlocked = false;
 	float PulseTime = 0.0f;
 	UPROPERTY()

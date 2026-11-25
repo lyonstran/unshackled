@@ -7,6 +7,7 @@ ABattleController::ABattleController()
 {
 	bShowMouseCursor = false;
 	GameMenu = CreateDefaultSubobject<UGameMenuComponent>(TEXT("GameMenu"));
+	Dialogue = CreateDefaultSubobject<UDialogueComponent>(TEXT("Dialogue"));
 }
 void ABattleController::BeginPlay()
 {
@@ -60,6 +61,14 @@ bool ABattleController::IsGameMenuOpen() const
 	}
 	return GameMenu->IsOpen();
 }
+bool ABattleController::IsDialoguePlaying() const
+{
+	if (Dialogue == nullptr)
+	{
+		return false;
+	}
+	return Dialogue->IsPlaying();
+}
 bool ABattleController::CanManagerGoBack(ATurnBattleManager* Manager) const
 {
 	if (Manager == nullptr)
@@ -79,6 +88,11 @@ bool ABattleController::CanManagerGoBack(ATurnBattleManager* Manager) const
 void ABattleController::Navigate(const FInputActionValue& Value)
 {
 	FVector2D Axis = Value.Get<FVector2D>();
+	if (IsDialoguePlaying())
+	{
+		Dialogue->HandleNavigate(Axis);
+		return;
+	}
 	if (IsGameMenuOpen())
 	{
 		GameMenu->HandleNavigate(Axis);
@@ -136,9 +150,18 @@ void ABattleController::NavigateReleased(const FInputActionValue& Value)
 	{
 		GameMenu->HandleNavigateReleased();
 	}
+	if (Dialogue != nullptr)
+	{
+		Dialogue->HandleNavigateReleased();
+	}
 }
 void ABattleController::Confirm(const FInputActionValue& Value)
 {
+	if (IsDialoguePlaying())
+	{
+		Dialogue->Confirm();
+		return;
+	}
 	if (IsGameMenuOpen())
 	{
 		GameMenu->Confirm();
@@ -152,6 +175,11 @@ void ABattleController::Confirm(const FInputActionValue& Value)
 }
 void ABattleController::Back(const FInputActionValue& Value)
 {
+	if (IsDialoguePlaying())
+	{
+		Dialogue->Skip();
+		return;
+	}
 	if (IsGameMenuOpen())
 	{
 		GameMenu->Back();
@@ -170,6 +198,10 @@ void ABattleController::Back(const FInputActionValue& Value)
 }
 void ABattleController::TogglePause(const FInputActionValue& Value)
 {
+	if (IsDialoguePlaying())
+	{
+		return;
+	}
 	if (GameMenu != nullptr)
 	{
 		GameMenu->TogglePauseMenu();

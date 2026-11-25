@@ -1,14 +1,17 @@
 #include "UnshackledPlayerController.h"
 #include "Characters/UnshackledCharacterBase.h"
+#include "Game/UnshackledGameInstance.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 AUnshackledPlayerController::AUnshackledPlayerController()
 {
         Retribution = CreateDefaultSubobject<URetributionComponent>(TEXT("Retribution"));
         GameMenu = CreateDefaultSubobject<UGameMenuComponent>(TEXT("GameMenu"));
         ItemMenu = CreateDefaultSubobject<UItemMenuComponent>(TEXT("ItemMenu"));
         ArtifactPulse = CreateDefaultSubobject<UArtifactPulseComponent>(TEXT("ArtifactPulse"));
+        Dialogue = CreateDefaultSubobject<UDialogueComponent>(TEXT("Dialogue"));
 }
 void AUnshackledPlayerController::BeginPlay()
 {
@@ -19,10 +22,83 @@ void AUnshackledPlayerController::BeginPlay()
         {
                 InputSystem->AddMappingContext(MappingContext, 0);
         }
+        PlayFloorStartScene();
+}
+void AUnshackledPlayerController::PlayFloorStartScene()
+{
+        if (Dialogue == nullptr)
+        {
+                return;
+        }
+        UUnshackledGameInstance* GameInstanceRef = Cast<UUnshackledGameInstance>(UGameplayStatics::GetGameInstance(this));
+        if (GameInstanceRef == nullptr)
+        {
+                return;
+        }
+        Dialogue->PlayScene(GameInstanceRef->GetFloorSceneId(TEXT("Start")));
+}
+bool AUnshackledPlayerController::IsDialoguePlaying() const
+{
+        if (Dialogue == nullptr)
+        {
+                return false;
+        }
+        return Dialogue->IsPlaying();
+}
+void AUnshackledPlayerController::StartScreenShake(float Duration, float Strength)
+{
+        StopScreenShake();
+        APartyMemberCharacter* Leader = Cast<APartyMemberCharacter>(GetPawn());
+        if (Leader == nullptr)
+        {
+                return;
+        }
+        if (Leader->Camera == nullptr)
+        {
+                return;
+        }
+        if (Duration <= 0.0f)
+        {
+                return;
+        }
+        ShakeCamera = Leader->Camera;
+        ShakeBaseLocation = ShakeCamera->GetRelativeLocation();
+        ShakeDuration = Duration;
+        ShakeTimeLeft = Duration;
+        ShakeStrength = Strength;
+}
+void AUnshackledPlayerController::UpdateScreenShake(float DeltaTime)
+{
+        if (ShakeCamera == nullptr)
+        {
+                return;
+        }
+        ShakeTimeLeft = ShakeTimeLeft - DeltaTime;
+        if (ShakeTimeLeft <= 0.0f)
+        {
+                StopScreenShake();
+                return;
+        }
+        float FadeFraction = ShakeTimeLeft / ShakeDuration;
+        float Amount = ShakeStrength * FadeFraction;
+        float OffsetY = FMath::FRandRange(-Amount, Amount);
+        float OffsetZ = FMath::FRandRange(-Amount, Amount);
+        FVector ShakeOffset = FVector(0.0f, OffsetY, OffsetZ);
+        ShakeCamera->SetRelativeLocation(ShakeBaseLocation + ShakeOffset);
+}
+void AUnshackledPlayerController::StopScreenShake()
+{
+        if (ShakeCamera != nullptr)
+        {
+                ShakeCamera->SetRelativeLocation(ShakeBaseLocation);
+        }
+        ShakeCamera = nullptr;
+        ShakeTimeLeft = 0.0f;
 }
 void AUnshackledPlayerController::PlayerTick(float DeltaTime)
 {
         Super::PlayerTick(DeltaTime);
+        UpdateScreenShake(DeltaTime);
         float MouseDeltaX = 0.0f;
         float MouseDeltaY = 0.0f;
         GetInputMouseDelta(MouseDeltaX, MouseDeltaY);
@@ -474,6 +550,10 @@ void AUnshackledPlayerController::ToggleItemMenu()
         {
                 return;
         }
+        if (IsDialoguePlaying())
+        {
+                return;
+        }
         if (IsGameMenuOpen())
         {
                 return;
@@ -484,6 +564,10 @@ void AUnshackledPlayerController::ToggleItemMenu()
 void AUnshackledPlayerController::ToggleArtifactMenu()
 {
         if (ItemMenu == nullptr)
+        {
+                return;
+        }
+        if (IsDialoguePlaying())
         {
                 return;
         }
@@ -500,6 +584,10 @@ void AUnshackledPlayerController::TogglePause()
         {
                 return;
         }
+        if (IsDialoguePlaying())
+        {
+                return;
+        }
         if (IsItemMenuOpen())
         {
                 ItemMenu->CloseMenu();
@@ -510,6 +598,11 @@ void AUnshackledPlayerController::TogglePause()
 }
 void AUnshackledPlayerController::MenuNavigate(const FInputActionValue& Value)
 {
+        if (IsDialoguePlaying())
+        {
+                Dialogue->HandleNavigate(Value.Get<FVector2D>());
+                return;
+        }
         if (IsGameMenuOpen())
         {
                 GameMenu->HandleNavigate(Value.Get<FVector2D>());
@@ -530,9 +623,18 @@ void AUnshackledPlayerController::MenuNavigateReleased(const FInputActionValue& 
         {
                 ItemMenu->HandleNavigateReleased();
         }
+        if (Dialogue != nullptr)
+        {
+                Dialogue->HandleNavigateReleased();
+        }
 }
 void AUnshackledPlayerController::MenuConfirm()
 {
+        if (IsDialoguePlaying())
+        {
+                Dialogue->Confirm();
+                return;
+        }
         if (IsGameMenuOpen())
         {
                 GameMenu->Confirm();
@@ -545,6 +647,11 @@ void AUnshackledPlayerController::MenuConfirm()
 }
 void AUnshackledPlayerController::MenuBack()
 {
+        if (IsDialoguePlaying())
+        {
+                Dialogue->Skip();
+                return;
+        }
         if (IsGameMenuOpen())
         {
                 GameMenu->Back();

@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "RecruitPointActor.generated.h"
 class APartyMemberCharacter;
+class UDialogueComponent;
 UCLASS()
 class UNSHACKLED_API ARecruitPointActor : public AActor
 {
@@ -57,7 +58,13 @@ protected:
 	void SetLookVisible(bool bVisible);
 	void ShowRecruitBanner(FString Message);
 	FString GetMemberName() const;
+	UDialogueComponent* FindDialogue() const;
+	bool PlayRecruitScene();
+	void UpdateRecruitScene();
+	void FinishRecruit();
 	UPROPERTY()
 	UStaticMesh* SphereMesh = nullptr;
 	bool bReady = false;
+	bool bWaitingForScene = false;
+	FName RecruitSceneId;
 };

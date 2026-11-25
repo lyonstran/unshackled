@@ -4,6 +4,7 @@
 #include "Characters/BattleSummonCharacter.h"
 #include "UI/UnshackledHUD.h"
 #include "Game/UnshackledGameInstance.h"
+#include "Components/DialogueComponent.h"
 #include "Items/ItemRows.h"
 #include "InputCoreTypes.h"
 #include "EngineUtils.h"
@@ -32,6 +33,61 @@ void ATurnBattleManager::BeginPlay()
 	SpawnDebugSummons();
 	BuildBossRows();
 	StartPlayerPhase();
+	PlayBossIntroScene();
+}
+UDialogueComponent* ATurnBattleManager::FindDialogue() const
+{
+	APlayerController* Controller = UGameplayStatics::GetPlayerController(this, 0);
+	if (Controller == nullptr)
+	{
+		return nullptr;
+	}
+	return Controller->FindComponentByClass<UDialogueComponent>();
+}
+void ATurnBattleManager::PlayBossIntroScene()
+{
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue == nullptr)
+	{
+		return;
+	}
+	UUnshackledGameInstance* GameInstanceRef = GetUnshackledGameInstance();
+	if (GameInstanceRef == nullptr)
+	{
+		return;
+	}
+	Dialogue->PlayScene(GameInstanceRef->GetFloorSceneId(TEXT("BossIntro")));
+}
+bool ATurnBattleManager::UpdateWinScene()
+{
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue == nullptr)
+	{
+		return false;
+	}
+	if (!bWinSceneStarted)
+	{
+		bWinSceneStarted = true;
+		UUnshackledGameInstance* GameInstanceRef = GetUnshackledGameInstance();
+		if (GameInstanceRef == nullptr)
+		{
+			return false;
+		}
+		WinSceneId = GameInstanceRef->GetFloorSceneId(TEXT("BossWin"));
+		bWinScenePlaying = Dialogue->PlayScene(WinSceneId);
+	}
+	if (!bWinScenePlaying)
+	{
+		return false;
+	}
+	if (Dialogue->IsSceneActive(WinSceneId))
+	{
+		return true;
+	}
+	bWinScenePlaying = false;
+	bEndHandled = true;
+	LeaveAfterWin();
+	return true;
 }
 FVector ATurnBattleManager::GetBattleOrigin() const
 {
@@ -1129,6 +1185,10 @@ void ATurnBattleManager::TickEnd(float DeltaTime)
 	{
 		if (EndTimer >= WinInputDelay)
 		{
+			if (UpdateWinScene())
+			{
+				return;
+			}
 			bWaitingForContinue = true;
 			AUnshackledHUD* Hud = AUnshackledHUD::FindPlayerHUD(this);
 			if (Hud != nullptr)

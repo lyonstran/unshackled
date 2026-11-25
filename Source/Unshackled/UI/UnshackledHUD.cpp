@@ -7,7 +7,9 @@
 #include "Components/RetributionComponent.h"
 #include "Components/GameMenuComponent.h"
 #include "Components/ItemMenuComponent.h"
+#include "Components/DialogueComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -37,6 +39,242 @@ void AUnshackledHUD::DrawHUD()
         DrawExtraHUD();
         DrawItemMenu();
         DrawGameMenu();
+        DrawDialogue();
+}
+void AUnshackledHUD::DrawDialogue()
+{
+        APlayerController* OwningController = GetOwningPlayerController();
+        if (OwningController == nullptr)
+        {
+                return;
+        }
+        UDialogueComponent* Dialogue = OwningController->FindComponentByClass<UDialogueComponent>();
+        if (Dialogue == nullptr)
+        {
+                return;
+        }
+        if (!Dialogue->IsPlaying())
+        {
+                return;
+        }
+        EDialogueLineKind Kind = Dialogue->GetKind();
+        if (Kind == EDialogueLineKind::Crawl)
+        {
+                DrawCrawl(Dialogue);
+                DrawDialogueHint(Dialogue);
+                return;
+        }
+        if (Kind == EDialogueLineKind::Tutorial)
+        {
+                DrawTutorialPanel(Dialogue);
+                DrawDialogueHint(Dialogue);
+                return;
+        }
+        DrawDialogueBox(Dialogue);
+        DrawDialogueHint(Dialogue);
+}
+float AUnshackledHUD::GetLineHeight(float Scale)
+{
+        float TextWidth = 0.0f;
+        float TextHeight = 0.0f;
+        GetTextSize(TEXT("Ag"), TextWidth, TextHeight, nullptr, Scale);
+        return TextHeight * 1.25f;
+}
+TArray<FString> AUnshackledHUD::WrapText(FString Text, float MaxWidth, float Scale)
+{
+        TArray<FString> Lines;
+        TArray<FString> Words;
+        Text.ParseIntoArray(Words, TEXT(" "), true);
+        FString CurrentLine = TEXT("");
+        for (int32 i = 0; i < Words.Num(); i++)
+        {
+                FString Candidate = Words[i];
+                if (!CurrentLine.IsEmpty())
+                {
+                        Candidate = CurrentLine + TEXT(" ") + Words[i];
+                }
+                float CandidateWidth = 0.0f;
+                float CandidateHeight = 0.0f;
+                GetTextSize(Candidate, CandidateWidth, CandidateHeight, nullptr, Scale);
+                if (CandidateWidth <= MaxWidth)
+                {
+                        CurrentLine = Candidate;
+                }
+                else
+                {
+                        if (CurrentLine.IsEmpty())
+                        {
+                                Lines.Add(Candidate);
+                        }
+                        else
+                        {
+                                Lines.Add(CurrentLine);
+                                CurrentLine = Words[i];
+                        }
+                }
+        }
+        if (!CurrentLine.IsEmpty())
+        {
+                Lines.Add(CurrentLine);
+        }
+        return Lines;
+}
+void AUnshackledHUD::DrawRevealedLines(TArray<FString> Lines, int32 VisibleCount, float Left, float Top, float Scale, FLinearColor Color)
+{
+        float LineHeight = GetLineHeight(Scale);
+        int32 Remaining = VisibleCount;
+        for (int32 i = 0; i < Lines.Num(); i++)
+        {
+                if (Remaining <= 0)
+                {
+                        return;
+                }
+                FString LineText = Lines[i];
+                if (Remaining < LineText.Len())
+                {
+                        LineText = LineText.Left(Remaining);
+                }
+                float LineTop = Top + (LineHeight * i);
+                DrawText(LineText, FLinearColor::Black, Left + 2.0f, LineTop + 2.0f, nullptr, Scale);
+                DrawText(LineText, Color, Left, LineTop, nullptr, Scale);
+                Remaining = Remaining - (Lines[i].Len() + 1);
+        }
+}
+void AUnshackledHUD::DrawDialogueBox(UDialogueComponent* Dialogue)
+{
+        float BoxLeft = DialogueMargin;
+        float BoxWidth = Canvas->SizeX - (DialogueMargin * 2.0f);
+        float BoxTop = Canvas->SizeY - DialogueMargin - DialogueBoxHeight;
+        FLinearColor PanelColor = FLinearColor(0.03f, 0.03f, 0.06f, 0.9f);
+        FLinearColor TrimColor = FLinearColor(1.0f, 0.85f, 0.2f, 0.8f);
+        DrawRect(PanelColor, BoxLeft, BoxTop, BoxWidth, DialogueBoxHeight);
+        DrawRect(TrimColor, BoxLeft, BoxTop, BoxWidth, 3.0f);
+        float TextLeft = BoxLeft + 24.0f;
+        UTexture2D* Portrait = Dialogue->GetPortrait();
+        if (Portrait != nullptr)
+        {
+                float PortraitSize = DialogueBoxHeight - 24.0f;
+                DrawTexture(Portrait, BoxLeft + 12.0f, BoxTop + 12.0f, PortraitSize, PortraitSize, 0.0f, 0.0f, 1.0f, 1.0f);
+                TextLeft = BoxLeft + PortraitSize + 32.0f;
+        }
+        float TextTop = BoxTop + 16.0f;
+        FString Speaker = Dialogue->GetSpeaker();
+        FLinearColor TextColor = FLinearColor::White;
+        if (Dialogue->GetKind() == EDialogueLineKind::Narration)
+        {
+                TextColor = FLinearColor(0.7f, 0.75f, 0.85f, 1.0f);
+        }
+        else
+        {
+                if (!Speaker.IsEmpty())
+                {
+                        DrawText(Speaker, FLinearColor::Black, TextLeft + 2.0f, TextTop + 2.0f, nullptr, DialogueSpeakerScale);
+                        DrawText(Speaker, TrimColor, TextLeft, TextTop, nullptr, DialogueSpeakerScale);
+                        TextTop = TextTop + GetLineHeight(DialogueSpeakerScale) + 4.0f;
+                }
+        }
+        float TextWidth = (BoxLeft + BoxWidth - 24.0f) - TextLeft;
+        TArray<FString> Lines = WrapText(Dialogue->GetCurrentFullText(), TextWidth, DialogueTextScale);
+        int32 VisibleCount = Dialogue->GetVisibleText().Len();
+        DrawRevealedLines(Lines, VisibleCount, TextLeft, TextTop, DialogueTextScale, TextColor);
+        if (Dialogue->AreChoicesShown())
+        {
+                DrawDialogueChoices(Dialogue, BoxTop);
+        }
+}
+void AUnshackledHUD::DrawDialogueChoices(UDialogueComponent* Dialogue, float BoxTop)
+{
+        int32 Count = Dialogue->GetChoiceCount();
+        float CenterX = Canvas->SizeX / 2.0f;
+        float ChoicesHeight = MenuRowHeight * Count;
+        float ChoicesTop = BoxTop - ChoicesHeight - 16.0f;
+        float PanelWidth = MenuPanelWidth + 80.0f;
+        FLinearColor PanelColor = FLinearColor(0.03f, 0.03f, 0.06f, 0.9f);
+        DrawRect(PanelColor, CenterX - (PanelWidth / 2.0f), ChoicesTop - 8.0f, PanelWidth, ChoicesHeight + 8.0f);
+        int32 Selected = Dialogue->GetSelectedChoice();
+        for (int32 i = 0; i < Count; i++)
+        {
+                bool bSelected = false;
+                if (i == Selected)
+                {
+                        bSelected = true;
+                }
+                float RowTop = ChoicesTop + (MenuRowHeight * i);
+                DrawMenuRow(Dialogue->GetChoiceLabel(i), CenterX, RowTop, bSelected, true);
+        }
+}
+void AUnshackledHUD::DrawTutorialPanel(UDialogueComponent* Dialogue)
+{
+        float PanelWidth = TutorialPanelWidth;
+        float MaxWidth = Canvas->SizeX - (DialogueMargin * 2.0f);
+        if (PanelWidth > MaxWidth)
+        {
+                PanelWidth = MaxWidth;
+        }
+        float PanelLeft = (Canvas->SizeX - PanelWidth) / 2.0f;
+        float PanelTop = Canvas->SizeY * TutorialTopFraction;
+        float TextLeft = PanelLeft + 24.0f;
+        float TextWidth = PanelWidth - 48.0f;
+        TArray<FString> Lines = WrapText(Dialogue->GetCurrentFullText(), TextWidth, DialogueTextScale);
+        float HeaderHeight = GetLineHeight(DialogueSpeakerScale) + 8.0f;
+        float PanelHeight = 32.0f + HeaderHeight + (GetLineHeight(DialogueTextScale) * Lines.Num());
+        FLinearColor PanelColor = FLinearColor(0.02f, 0.06f, 0.08f, 0.92f);
+        FLinearColor TrimColor = FLinearColor(0.3f, 0.9f, 1.0f, 0.9f);
+        DrawRect(PanelColor, PanelLeft, PanelTop, PanelWidth, PanelHeight);
+        DrawRect(TrimColor, PanelLeft, PanelTop, PanelWidth, 3.0f);
+        FString Header = Dialogue->GetSpeaker();
+        if (Header.IsEmpty())
+        {
+                Header = TEXT("Tutorial");
+        }
+        float TextTop = PanelTop + 16.0f;
+        DrawText(Header, TrimColor, TextLeft, TextTop, nullptr, DialogueSpeakerScale);
+        TextTop = TextTop + HeaderHeight;
+        int32 VisibleCount = Dialogue->GetVisibleText().Len();
+        DrawRevealedLines(Lines, VisibleCount, TextLeft, TextTop, DialogueTextScale, FLinearColor::White);
+}
+void AUnshackledHUD::DrawCrawl(UDialogueComponent* Dialogue)
+{
+        DrawRect(FLinearColor::Black, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+        float CrawlWidth = Canvas->SizeX * CrawlWidthFraction;
+        TArray<FString> Lines = WrapText(Dialogue->GetCurrentFullText(), CrawlWidth, CrawlTextScale);
+        float LineHeight = GetLineHeight(CrawlTextScale);
+        float TotalHeight = LineHeight * Lines.Num();
+        Dialogue->SetCrawlTravel(Canvas->SizeY + TotalHeight);
+        float FirstTop = Canvas->SizeY - Dialogue->GetCrawlOffset();
+        float CenterX = Canvas->SizeX / 2.0f;
+        FLinearColor CrawlColor = FLinearColor(1.0f, 0.85f, 0.4f, 1.0f);
+        for (int32 i = 0; i < Lines.Num(); i++)
+        {
+                float LineTop = FirstTop + (LineHeight * i);
+                if (LineTop > -LineHeight)
+                {
+                        if (LineTop < Canvas->SizeY)
+                        {
+                                DrawMenuText(Lines[i], CrawlColor, CenterX, LineTop, CrawlTextScale);
+                        }
+                }
+        }
+}
+void AUnshackledHUD::DrawDialogueHint(UDialogueComponent* Dialogue)
+{
+        FString Hint = TEXT("Space / A: next");
+        if (Dialogue->AreChoicesShown())
+        {
+                Hint = TEXT("Arrows / D-pad: choose     Space / A: confirm");
+        }
+        if (Dialogue->GetKind() == EDialogueLineKind::Crawl)
+        {
+                Hint = TEXT("Space / A: continue");
+        }
+        if (Dialogue->CanSkip())
+        {
+                Hint = Hint + TEXT("     Esc / B: skip");
+        }
+        float CenterX = Canvas->SizeX / 2.0f;
+        float HintTop = Canvas->SizeY - (DialogueMargin * 0.75f);
+        FLinearColor HintColor = FLinearColor(0.75f, 0.75f, 0.75f, 1.0f);
+        DrawMenuText(Hint, HintColor, CenterX, HintTop, MenuHintScale);
 }
 AUnshackledHUD* AUnshackledHUD::FindPlayerHUD(const UObject* WorldContextObject)
 {

@@ -5,6 +5,7 @@
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "Components/GameMenuComponent.h"
+#include "Components/DialogueComponent.h"
 #include "BattleController.generated.h"
 class ATurnBattleManager;
 UCLASS()
@@ -15,6 +16,8 @@ public:
 	ABattleController();
 	UPROPERTY(VisibleAnywhere, Category = "Menu")
 	UGameMenuComponent* GameMenu;
+	UPROPERTY(VisibleAnywhere, Category = "Menu")
+	UDialogueComponent* Dialogue;
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputMappingContext* MappingContext;
 	UPROPERTY(EditAnywhere, Category = "Input")
@@ -36,6 +39,7 @@ private:
 	bool bNavigateLatched = false;
 	ATurnBattleManager* FindManager() const;
 	bool IsGameMenuOpen() const;
+	bool IsDialoguePlaying() const;
 	bool CanManagerGoBack(ATurnBattleManager* Manager) const;
 	void Navigate(const FInputActionValue& Value);
 	void NavigateReleased(const FInputActionValue& Value);

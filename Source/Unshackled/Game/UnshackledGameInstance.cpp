@@ -33,9 +33,43 @@ void UUnshackledGameInstance::ResetToFirstFloor()
 	RecruitedIds.Empty();
 	RecruitedIds.Add(FName("Sirius"));
 	FloorStartRecruitedIds = RecruitedIds;
+	SeenScenes.Empty();
 	ClearInventory();
 	GiveStarterItems();
 	SaveFloorStartInventory();
+}
+UDataTable* UUnshackledGameInstance::GetDialogueTable()
+{
+	if (DialogueTable == nullptr)
+	{
+		DialogueTable = LoadObject<UDataTable>(nullptr, *DialogueTablePath);
+		if (DialogueTable == nullptr)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Dialogue: no data table at %s"), *DialogueTablePath);
+		}
+	}
+	return DialogueTable;
+}
+FName UUnshackledGameInstance::GetFloorSceneId(FString SceneName) const
+{
+	FString SceneText = FString::Printf(TEXT("F%d_%s"), CurrentFloor, *SceneName);
+	return FName(*SceneText);
+}
+bool UUnshackledGameInstance::HasSeenScene(FName SceneId) const
+{
+	return SeenScenes.Contains(SceneId);
+}
+void UUnshackledGameInstance::MarkSceneSeen(FName SceneId)
+{
+	if (SceneId.IsNone())
+	{
+		return;
+	}
+	if (SeenScenes.Contains(SceneId))
+	{
+		return;
+	}
+	SeenScenes.Add(SceneId);
 }
 bool UUnshackledGameInstance::IsRecruited(FName CharacterId) const
 {
@@ -205,6 +239,7 @@ bool UUnshackledGameInstance::SaveCheckpoint()
 	SaveData->ItemCounts = FloorStartItemCounts;
 	SaveData->ArtifactIds = FloorStartArtifactIds;
 	SaveData->EquippedArtifactIds = FloorStartEquippedIds;
+	SaveData->SeenScenes = SeenScenes;
 	bool bSaved = UGameplayStatics::SaveGameToSlot(SaveData, SaveSlotName, SaveUserIndex);
 	if (!bSaved)
 	{
@@ -261,6 +296,7 @@ bool UUnshackledGameInstance::LoadCheckpoint()
 	}
 	ArtifactIds = SaveData->ArtifactIds;
 	EquippedArtifactIds = SaveData->EquippedArtifactIds;
+	SeenScenes = SaveData->SeenScenes;
 	SaveFloorStartInventory();
 	return true;
 }
@@ -273,8 +309,16 @@ void UUnshackledGameInstance::DeleteSaveGame()
 }
 void UUnshackledGameInstance::StartNewGame()
 {
+	PrepareNewGame();
+	OpenOverworld();
+}
+void UUnshackledGameInstance::PrepareNewGame()
+{
 	DeleteSaveGame();
 	ResetToFirstFloor();
+}
+void UUnshackledGameInstance::OpenOverworld()
+{
 	UGameplayStatics::OpenLevel(this, OverworldLevelName);
 }
 bool UUnshackledGameInstance::ContinueGame()

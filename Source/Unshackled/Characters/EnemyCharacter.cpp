@@ -12,10 +12,28 @@ AEnemyCharacter::AEnemyCharacter()
         AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
         ChestClass = AItemChestActor::StaticClass();
 }
-AUnshackledCharacterBase* AEnemyCharacter::FindClosestTarget()
+AUnshackledCharacterBase* AEnemyCharacter::FindTarget()
 {
-        AUnshackledCharacterBase* ClosestTarget = nullptr;
-        float ClosestDistance = 0.0f;
+        float Now = GetWorld()->GetTimeSeconds();
+        bool bNeedsNewTarget = false;
+        if (Now - LastTargetPickTime >= RetargetInterval)
+        {
+                bNeedsNewTarget = true;
+        }
+        if (!IsValidTarget(AssignedTarget))
+        {
+                bNeedsNewTarget = true;
+        }
+        if (bNeedsNewTarget)
+        {
+                AssignedTarget = ChooseSpreadTarget();
+                LastTargetPickTime = Now;
+        }
+        return AssignedTarget;
+}
+TArray<AUnshackledCharacterBase*> AEnemyCharacter::GetTargetCandidates() const
+{
+        TArray<AUnshackledCharacterBase*> Candidates;
         for (TActorIterator<APartyMemberCharacter> It(GetWorld()); It; ++It)
         {
                 APartyMemberCharacter* Member = *It;
@@ -32,24 +50,7 @@ AUnshackledCharacterBase* AEnemyCharacter::FindClosestTarget()
                         }
                         if (bCanBeTargeted)
                         {
-                                float Distance = FVector::Dist2D(Member->GetActorLocation(), GetActorLocation());
-                                bool bIsCloser = false;
-                                if (ClosestTarget == nullptr)
-                                {
-                                        bIsCloser = true;
-                                }
-                                else
-                                {
-                                        if (Distance < ClosestDistance)
-                                        {
-                                                bIsCloser = true;
-                                        }
-                                }
-                                if (bIsCloser)
-                                {
-                                        ClosestTarget = Member;
-                                        ClosestDistance = Distance;
-                                }
+                                Candidates.Add(Member);
                         }
                 }
         }
@@ -60,28 +61,78 @@ AUnshackledCharacterBase* AEnemyCharacter::FindClosestTarget()
                 {
                         if (!Flower->Health->IsDead())
                         {
-                                float FlowerDistance = FVector::Dist2D(Flower->GetActorLocation(), GetActorLocation());
-                                bool bFlowerIsCloser = false;
-                                if (ClosestTarget == nullptr)
+                                Candidates.Add(Flower);
+                        }
+                }
+        }
+        return Candidates;
+}
+bool AEnemyCharacter::IsValidTarget(AUnshackledCharacterBase* Candidate) const
+{
+        if (Candidate == nullptr)
+        {
+                return false;
+        }
+        TArray<AUnshackledCharacterBase*> Candidates = GetTargetCandidates();
+        return Candidates.Contains(Candidate);
+}
+int32 AEnemyCharacter::CountEnemiesOnTarget(AUnshackledCharacterBase* Candidate) const
+{
+        int32 Count = 0;
+        for (TActorIterator<AEnemyCharacter> It(GetWorld()); It; ++It)
+        {
+                AEnemyCharacter* OtherEnemy = *It;
+                if (OtherEnemy != this)
+                {
+                        if (!OtherEnemy->Health->IsDead())
+                        {
+                                if (OtherEnemy->AssignedTarget == Candidate)
                                 {
-                                        bFlowerIsCloser = true;
-                                }
-                                else
-                                {
-                                        if (FlowerDistance < ClosestDistance)
-                                        {
-                                                bFlowerIsCloser = true;
-                                        }
-                                }
-                                if (bFlowerIsCloser)
-                                {
-                                        ClosestTarget = Flower;
-                                        ClosestDistance = FlowerDistance;
+                                        Count = Count + 1;
                                 }
                         }
                 }
         }
-        return ClosestTarget;
+        return Count;
+}
+AUnshackledCharacterBase* AEnemyCharacter::ChooseSpreadTarget() const
+{
+        TArray<AUnshackledCharacterBase*> Candidates = GetTargetCandidates();
+        AUnshackledCharacterBase* BestTarget = nullptr;
+        int32 BestCount = 0;
+        float BestDistance = 0.0f;
+        for (int32 i = 0; i < Candidates.Num(); i++)
+        {
+                AUnshackledCharacterBase* Candidate = Candidates[i];
+                int32 Count = CountEnemiesOnTarget(Candidate);
+                float Distance = FVector::Dist2D(Candidate->GetActorLocation(), GetActorLocation());
+                bool bIsBetter = false;
+                if (BestTarget == nullptr)
+                {
+                        bIsBetter = true;
+                }
+                else
+                {
+                        if (Count < BestCount)
+                        {
+                                bIsBetter = true;
+                        }
+                        if (Count == BestCount)
+                        {
+                                if (Distance < BestDistance)
+                                {
+                                        bIsBetter = true;
+                                }
+                        }
+                }
+                if (bIsBetter)
+                {
+                        BestTarget = Candidate;
+                        BestCount = Count;
+                        BestDistance = Distance;
+                }
+        }
+        return BestTarget;
 }
 void AEnemyCharacter::Tick(float DeltaTime)
 {
@@ -90,7 +141,7 @@ void AEnemyCharacter::Tick(float DeltaTime)
         {
                 return;
         }
-        AUnshackledCharacterBase* Target = FindClosestTarget();
+        AUnshackledCharacterBase* Target = FindTarget();
         if (Target == nullptr)
         {
                 return;

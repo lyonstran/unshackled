@@ -2,6 +2,8 @@
 #include "Waves/WaveSpawner.h"
 #include "Game/UnshackledGameInstance.h"
 #include "UI/UnshackledHUD.h"
+#include "Player/UnshackledPlayerController.h"
+#include "Components/DialogueComponent.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/PlayerController.h"
@@ -59,6 +61,7 @@ void AExitDoorActor::ApplyLockedLook()
 void AExitDoorActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	UpdateReadyAnswer();
 	if (Spawner == nullptr)
 	{
 		FindSpawner();
@@ -101,6 +104,72 @@ void AExitDoorActor::UnlockDoor()
 	Light->SetIntensity(UnlockedLightIntensity);
 	ApplyColorToMesh(DoorSlab, UnlockedColor);
 	AddPortalGlow();
+	ShakeScreen();
+}
+void AExitDoorActor::ShakeScreen()
+{
+	AUnshackledPlayerController* Controller = Cast<AUnshackledPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+	if (Controller == nullptr)
+	{
+		return;
+	}
+	Controller->StartScreenShake(UnlockShakeDuration, UnlockShakeStrength);
+}
+UDialogueComponent* AExitDoorActor::FindDialogue() const
+{
+	APlayerController* Controller = UGameplayStatics::GetPlayerController(this, 0);
+	if (Controller == nullptr)
+	{
+		return nullptr;
+	}
+	return Controller->FindComponentByClass<UDialogueComponent>();
+}
+bool AExitDoorActor::AskIfReady()
+{
+	if (bWaitingForAnswer)
+	{
+		return true;
+	}
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue == nullptr)
+	{
+		return false;
+	}
+	UUnshackledGameInstance* GameInstanceRef = Cast<UUnshackledGameInstance>(GetGameInstance());
+	if (GameInstanceRef == nullptr)
+	{
+		return false;
+	}
+	ReadySceneId = GameInstanceRef->GetFloorSceneId(TEXT("Ready"));
+	bool bStarted = Dialogue->PlayScene(ReadySceneId);
+	if (!bStarted)
+	{
+		return false;
+	}
+	bWaitingForAnswer = true;
+	return true;
+}
+void AExitDoorActor::UpdateReadyAnswer()
+{
+	if (!bWaitingForAnswer)
+	{
+		return;
+	}
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue == nullptr)
+	{
+		bWaitingForAnswer = false;
+		return;
+	}
+	if (Dialogue->IsSceneActive(ReadySceneId))
+	{
+		return;
+	}
+	bWaitingForAnswer = false;
+	if (Dialogue->GetLastChoiceIndex() == 0)
+	{
+		TravelToNextFloor();
+	}
 }
 void AExitDoorActor::AddPortalGlow()
 {
@@ -179,6 +248,10 @@ void AExitDoorActor::TryUseDoor()
 		return;
 	}
 	if (!IsPlayerNearby())
+	{
+		return;
+	}
+	if (AskIfReady())
 	{
 		return;
 	}

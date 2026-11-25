@@ -9,6 +9,8 @@
 #include "Components/GameMenuComponent.h"
 #include "Components/ItemMenuComponent.h"
 #include "Components/ArtifactPulseComponent.h"
+#include "Components/DialogueComponent.h"
+#include "Camera/CameraComponent.h"
 #include "UnshackledPlayerController.generated.h"
 enum class EPartyMenuMode : uint8
 {
@@ -30,6 +32,8 @@ public:
         UItemMenuComponent* ItemMenu;
         UPROPERTY(VisibleAnywhere, Category = "Items")
         UArtifactPulseComponent* ArtifactPulse;
+        UPROPERTY(VisibleAnywhere, Category = "Menu")
+        UDialogueComponent* Dialogue;
         UPROPERTY(EditAnywhere, Category = "Input")
         UInputMappingContext *MappingContext;
         UPROPERTY(EditAnywhere, Category = "Input")
@@ -79,6 +83,8 @@ public:
         void AddPartyMember(APartyMemberCharacter* NewMember);
         void SwitchTo(APartyMemberCharacter* NewLeader);
         FVector GetAimDirection(class AUnshackledCharacterBase* MyCharacter);
+        bool IsDialoguePlaying() const;
+        void StartScreenShake(float Duration, float Strength);
 protected:
         virtual void BeginPlay() override;
         virtual void SetupInputComponent() override;
@@ -110,7 +116,16 @@ protected:
         void MenuNavigateReleased(const FInputActionValue& Value);
         void MenuConfirm();
         void MenuBack();
+        void PlayFloorStartScene();
+        void UpdateScreenShake(float DeltaTime);
+        void StopScreenShake();
         bool bAimWithStick = false;
+        float ShakeTimeLeft = 0.0f;
+        float ShakeDuration = 0.0f;
+        float ShakeStrength = 0.0f;
+        FVector ShakeBaseLocation = FVector::ZeroVector;
+        UPROPERTY()
+        UCameraComponent* ShakeCamera = nullptr;
         FVector LastStickAimDirection = FVector(0.0f, 1.0f, 0.0f);
         bool bSwitchMenuOpen = false;
         EPartyMenuMode SwitchMenuMode = EPartyMenuMode::Switch;

@@ -7,6 +7,8 @@ ATitleController::ATitleController()
 	bShowMouseCursor = false;
 	GameMenu = CreateDefaultSubobject<UGameMenuComponent>(TEXT("GameMenu"));
 	GameMenu->Kind = EGameMenuKind::Title;
+	Dialogue = CreateDefaultSubobject<UDialogueComponent>(TEXT("Dialogue"));
+	Dialogue->bPauseGame = false;
 }
 void ATitleController::BeginPlay()
 {
@@ -45,19 +47,46 @@ void ATitleController::SetupInputComponent()
 		Input->BindAction(BackAction, ETriggerEvent::Started, this, &ATitleController::Back);
 	}
 }
+bool ATitleController::IsDialoguePlaying() const
+{
+	if (Dialogue == nullptr)
+	{
+		return false;
+	}
+	return Dialogue->IsPlaying();
+}
 void ATitleController::Navigate(const FInputActionValue& Value)
 {
+	if (IsDialoguePlaying())
+	{
+		Dialogue->HandleNavigate(Value.Get<FVector2D>());
+		return;
+	}
 	GameMenu->HandleNavigate(Value.Get<FVector2D>());
 }
 void ATitleController::NavigateReleased(const FInputActionValue& Value)
 {
 	GameMenu->HandleNavigateReleased();
+	if (Dialogue != nullptr)
+	{
+		Dialogue->HandleNavigateReleased();
+	}
 }
 void ATitleController::Confirm(const FInputActionValue& Value)
 {
+	if (IsDialoguePlaying())
+	{
+		Dialogue->Confirm();
+		return;
+	}
 	GameMenu->Confirm();
 }
 void ATitleController::Back(const FInputActionValue& Value)
 {
+	if (IsDialoguePlaying())
+	{
+		Dialogue->Skip();
+		return;
+	}
 	GameMenu->Back();
 }

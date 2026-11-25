@@ -41,6 +41,8 @@ public:
       UPROPERTY(EditAnywhere, Category = "Scaling")
       float PartyBonus = 0.1f;
       UPROPERTY(EditAnywhere, Category = "Scaling")
+      float WaveSizeMultiplier = 1.25f;
+      UPROPERTY(EditAnywhere, Category = "Scaling")
       int32 MaxConcurrentEnemies = 8;
       UPROPERTY(EditAnywhere, Category = "Timing")
       float WavePauseSeconds = 2.5f;

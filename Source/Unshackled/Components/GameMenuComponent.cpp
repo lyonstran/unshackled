@@ -1,5 +1,6 @@
 #include "Components/GameMenuComponent.h"
 #include "Game/UnshackledGameInstance.h"
+#include "Components/DialogueComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/LocalPlayer.h"
@@ -316,7 +317,7 @@ void UGameMenuComponent::RunOption(EGameMenuOption Option)
 	}
 	if (Option == EGameMenuOption::NewGame)
 	{
-		GameInstanceRef->StartNewGame();
+		StartNewGameWithIntro(GameInstanceRef);
 		return;
 	}
 	if (Option == EGameMenuOption::QuitToTitle)
@@ -329,6 +330,27 @@ void UGameMenuComponent::RunOption(EGameMenuOption Option)
 	{
 		GameInstanceRef->ExitGame(GetOwnerController());
 	}
+}
+void UGameMenuComponent::StartNewGameWithIntro(UUnshackledGameInstance* GameInstanceRef)
+{
+	GameInstanceRef->PrepareNewGame();
+	UDialogueComponent* Dialogue = nullptr;
+	AActor* Owner = GetOwner();
+	if (Owner != nullptr)
+	{
+		Dialogue = Owner->FindComponentByClass<UDialogueComponent>();
+	}
+	bool bIntroStarted = false;
+	if (Dialogue != nullptr)
+	{
+		bIntroStarted = Dialogue->PlaySceneThenOpenLevel(GameInstanceRef->IntroSceneId, GameInstanceRef->OverworldLevelName);
+	}
+	if (bIntroStarted)
+	{
+		CloseMenu();
+		return;
+	}
+	GameInstanceRef->OpenOverworld();
 }
 void UGameMenuComponent::SaveFromMenu()
 {
