@@ -10,7 +10,7 @@ ASunTreeActor::ASunTreeActor()
         SetRootComponent(RootPoint);
         Visual = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Visual"));
         Visual->SetupAttachment(RootPoint);
-        Visual->SetRelativeRotation(FRotator(0.0f, 90.0f, 90.0f));
+        Visual->SetRelativeRotation(FRotator(0.0f, 90.0f, -90.0f));
         Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 void ASunTreeActor::Setup(AUnshackledCharacterBase* InOwner, TSubclassOf<AFlowerCharacter> InFlowerClass)

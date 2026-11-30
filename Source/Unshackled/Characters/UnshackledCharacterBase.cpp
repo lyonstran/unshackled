@@ -22,7 +22,7 @@ AUnshackledCharacterBase::AUnshackledCharacterBase()
         GetCharacterMovement()->BrakingDecelerationFlying = 1000.0f;
         GetCharacterMovement()->MaxAcceleration = 3500.0f;
         GetCharacterMovement()->BrakingDecelerationWalking = 3000.0f;
-        GetSprite()->SetRelativeRotation(FRotator(0.0f, 90.0f, 90.0f));
+        GetSprite()->SetRelativeRotation(FRotator(0.0f, 90.0f, -90.0f));
         Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
         Stats = CreateDefaultSubobject<UStatsComponent>(TEXT("Stats"));
 }

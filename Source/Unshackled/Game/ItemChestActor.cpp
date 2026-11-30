@@ -11,7 +11,7 @@ AItemChestActor::AItemChestActor()
 	RootComponent = Root;
 	Visual = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Visual"));
 	Visual->SetupAttachment(Root);
-	Visual->SetRelativeRotation(FRotator(0.0f, 90.0f, 90.0f));
+	Visual->SetRelativeRotation(FRotator(0.0f, 90.0f, -90.0f));
 }
 bool AItemChestActor::IsOpened() const
 {

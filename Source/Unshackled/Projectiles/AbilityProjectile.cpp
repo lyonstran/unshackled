@@ -12,7 +12,7 @@ AAbilityProjectile::AAbilityProjectile()
         SetRootComponent(RootPoint);
         Visual = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Visual"));
         Visual->SetupAttachment(RootPoint);
-        Visual->SetRelativeRotation(FRotator(0.0f, 90.0f, 90.0f));
+        Visual->SetRelativeRotation(FRotator(0.0f, 90.0f, -90.0f));
         Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 void AAbilityProjectile::Launch(AUnshackledCharacterBase* InOwner, FVector Direction, float InDamageScale, float InSizeScale)
