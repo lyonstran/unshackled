@@ -149,6 +149,7 @@ bool ABattleEnemyCharacter::TakeTurnFromMoveTable(ATurnBattleManager* Manager)
 	MovesUsedThisRound.Add(MoveId);
 	LastMoveId = MoveId;
 	ShowMoveMessage(Manager, Move, TargetIndex);
+	StartLungeToward(Manager->GetPartyMember(0));
 	PerformMove(Manager, MoveId, Move, TargetIndex);
 	return true;
 }

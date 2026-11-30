@@ -40,3 +40,18 @@ Sirius dialogue options:
 		- Mal'kholm response: Yet despite that, we didn't falter. Our retribution carries on.
 	b. cakewalk. 
 		- Mal'kholm response: I hope your confidence does not blind you of our goal in sight. That was a splendid display of our powers though, I admit.
+
+*Now all that's left for the party is to leave the floor* 
+
+*Enter floor 2: In this cutscene, they see bodies of prisoners piled up (as opposed to the first floor the bodies are scattered around the map)*
+
+Sirius: *Gasp* oh no... 
+Mal'Kholm: This prison has a blood debt to pay, and we'll see to it that our fallen allies efforts were not in vain. Our retribution carries on. 
+Sirius dialogue choices: 
+	a. I'm scared...
+		Mal'kholm: Cowardice cannot be tolerated now.
+	b. Let us see through with that.
+		Mal'Kohlm: Yes, and we'll carve that passage with our blood if we must. 
+	c. Never forgotten.
+		Mal'Kholm: Indeed. Their will powers the magic that courses through our bodies. 
+	

@@ -65,6 +65,26 @@ public:
         float UltimateWindup = 0.0f;
         UPROPERTY(EditAnywhere, Category = "Mana")
         float ManaRegenPerSecond = 3.0f;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        class UPaperFlipbook* IdleFlipbook = nullptr;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        class UPaperFlipbook* RunFlipbook = nullptr;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        bool bArtFacesRight = true;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        float RunSpeedThreshold = 30.0f;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        FLinearColor HitFlashColor = FLinearColor(1.0f, 0.25f, 0.25f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        float HitFlashDuration = 0.12f;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        float HitFlashMinHealthFraction = 0.005f;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        FLinearColor DeathColor = FLinearColor(0.3f, 0.3f, 0.3f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        float LungeDistance = 30.0f;
+        UPROPERTY(EditAnywhere, Category = "Visuals")
+        float LungeDuration = 0.16f;
 protected:
         virtual void BeginPlay() override;
         virtual void Die();
@@ -76,6 +96,16 @@ protected:
         virtual void PerformBasicAttack(FVector Direction);
         virtual void PerformSpecial(FVector AimDirection);
         virtual void PerformUltimate(FVector AimDirection);
+        void SetupVisuals();
+        void UpdateVisuals(float DeltaTime);
+        void UpdateSpriteSide();
+        void UpdateMoveFlipbook(float DeltaTime);
+        void UpdateSpriteColor(float DeltaTime);
+        void UpdateDeathPose();
+        void UpdateLunge(float DeltaTime);
+        void StartHitFlash(float DamageDealt);
+        void StartLunge(FVector Direction);
+        void StartLungeToward(AActor* Target);
         void ApplyStatsRow();
         void ApplyStatEffects();
         void RegenerateMana(float DeltaTime);
@@ -88,6 +118,15 @@ protected:
         void ShowNotEnoughMana();
         FVector CleanAimDirection(FVector AimDirection);
         FVector FacingDirection = FVector(0.0f, 1.0f, 0.0f);
+        FVector BaseSpriteScale = FVector(1.0f, 1.0f, 1.0f);
+        FVector BaseSpriteLocation = FVector(0.0f, 0.0f, 0.0f);
+        FLinearColor BaseSpriteColor = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f);
+        FVector LastVisualLocation = FVector(0.0f, 0.0f, 0.0f);
+        FVector LungeDirection = FVector(0.0f, 1.0f, 0.0f);
+        float LungeTimeLeft = 0.0f;
+        float HitFlashTimeLeft = 0.0f;
+        bool bSpriteFacingRight = true;
+        bool bDeathPoseActive = false;
         bool bCanAttack = true;
         bool bCanDash = true;
         bool bInvulnerable = false;

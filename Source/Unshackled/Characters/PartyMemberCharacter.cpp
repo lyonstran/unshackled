@@ -236,6 +236,7 @@ void APartyMemberCharacter::UseBattleMove(ATurnBattleManager* Manager, FName Mov
                         }
                 }
         }
+        StartLungeToward(Manager->GetEnemy(0));
         PerformBattleMove(Manager, MoveId, Move, TargetIndex);
         if (bBoosted)
         {

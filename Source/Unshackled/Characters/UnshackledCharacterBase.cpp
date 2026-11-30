@@ -1,6 +1,7 @@
 ﻿#include "UnshackledCharacterBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "PaperFlipbookComponent.h"
+#include "PaperFlipbook.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/Engine.h"
@@ -28,6 +29,7 @@ AUnshackledCharacterBase::AUnshackledCharacterBase()
 void AUnshackledCharacterBase::BeginPlay()
 {
         Super::BeginPlay();
+        SetupVisuals();
         ApplyStatsRow();
         Stats->BaseMaxHealth = Health->MaxHealth;
         Stats->BaseDamage = AttackDamage;
@@ -109,6 +111,177 @@ void AUnshackledCharacterBase::Tick(float DeltaTime)
         Super::Tick(DeltaTime);
         ApplyStatEffects();
         RegenerateMana(DeltaTime);
+        UpdateVisuals(DeltaTime);
+}
+void AUnshackledCharacterBase::SetupVisuals()
+{
+        BaseSpriteScale = GetSprite()->GetRelativeScale3D();
+        BaseSpriteLocation = GetSprite()->GetRelativeLocation();
+        BaseSpriteColor = GetSprite()->GetSpriteColor();
+        LastVisualLocation = GetActorLocation();
+        if (IdleFlipbook == nullptr)
+        {
+                IdleFlipbook = GetSprite()->GetFlipbook();
+        }
+}
+void AUnshackledCharacterBase::UpdateVisuals(float DeltaTime)
+{
+        UpdateSpriteSide();
+        UpdateDeathPose();
+        UpdateMoveFlipbook(DeltaTime);
+        UpdateSpriteColor(DeltaTime);
+        UpdateLunge(DeltaTime);
+}
+void AUnshackledCharacterBase::UpdateSpriteSide()
+{
+        if (Health->IsDead())
+        {
+                return;
+        }
+        float SideAmount = FacingDirection.Y;
+        if (LungeTimeLeft > 0.0f)
+        {
+                SideAmount = LungeDirection.Y;
+        }
+        if (SideAmount > 0.1f)
+        {
+                bSpriteFacingRight = true;
+        }
+        if (SideAmount < -0.1f)
+        {
+                bSpriteFacingRight = false;
+        }
+        FVector NewScale = BaseSpriteScale;
+        if (bSpriteFacingRight != bArtFacesRight)
+        {
+                NewScale.X = NewScale.X * -1.0f;
+        }
+        GetSprite()->SetRelativeScale3D(NewScale);
+}
+void AUnshackledCharacterBase::UpdateDeathPose()
+{
+        if (Health->IsDead())
+        {
+                if (!bDeathPoseActive)
+                {
+                        bDeathPoseActive = true;
+                        GetSprite()->Stop();
+                }
+        }
+        else
+        {
+                if (bDeathPoseActive)
+                {
+                        bDeathPoseActive = false;
+                        GetSprite()->Play();
+                }
+        }
+}
+void AUnshackledCharacterBase::UpdateMoveFlipbook(float DeltaTime)
+{
+        FVector CurrentLocation = GetActorLocation();
+        float DistanceMoved = FVector::Dist2D(CurrentLocation, LastVisualLocation);
+        LastVisualLocation = CurrentLocation;
+        if (Health->IsDead())
+        {
+                return;
+        }
+        if (DeltaTime <= 0.0f)
+        {
+                return;
+        }
+        UPaperFlipbook* WantedFlipbook = IdleFlipbook;
+        if (RunFlipbook != nullptr)
+        {
+                float MoveSpeed = DistanceMoved / DeltaTime;
+                if (MoveSpeed > RunSpeedThreshold)
+                {
+                        WantedFlipbook = RunFlipbook;
+                }
+        }
+        if (WantedFlipbook == nullptr)
+        {
+                return;
+        }
+        if (GetSprite()->GetFlipbook() != WantedFlipbook)
+        {
+                GetSprite()->SetFlipbook(WantedFlipbook);
+        }
+}
+void AUnshackledCharacterBase::UpdateSpriteColor(float DeltaTime)
+{
+        FLinearColor NewColor = BaseSpriteColor;
+        if (HitFlashTimeLeft > 0.0f)
+        {
+                HitFlashTimeLeft = HitFlashTimeLeft - DeltaTime;
+                NewColor = HitFlashColor;
+        }
+        if (Health->IsDead())
+        {
+                NewColor = DeathColor;
+        }
+        GetSprite()->SetSpriteColor(NewColor);
+}
+void AUnshackledCharacterBase::UpdateLunge(float DeltaTime)
+{
+        if (LungeTimeLeft <= 0.0f)
+        {
+                return;
+        }
+        LungeTimeLeft = LungeTimeLeft - DeltaTime;
+        if (Health->IsDead())
+        {
+                LungeTimeLeft = 0.0f;
+        }
+        if (LungeTimeLeft <= 0.0f)
+        {
+                GetSprite()->SetRelativeLocation(BaseSpriteLocation);
+                return;
+        }
+        float HalfDuration = LungeDuration / 2.0f;
+        float LungeStrength = LungeTimeLeft / HalfDuration;
+        if (LungeTimeLeft > HalfDuration)
+        {
+                LungeStrength = (LungeDuration - LungeTimeLeft) / HalfDuration;
+        }
+        FVector LungeOffset = LungeDirection * (LungeDistance * LungeStrength);
+        GetSprite()->SetRelativeLocation(BaseSpriteLocation + LungeOffset);
+}
+void AUnshackledCharacterBase::StartHitFlash(float DamageDealt)
+{
+        float MinDamage = Health->MaxHealth * HitFlashMinHealthFraction;
+        if (DamageDealt <= MinDamage)
+        {
+                return;
+        }
+        HitFlashTimeLeft = HitFlashDuration;
+}
+void AUnshackledCharacterBase::StartLunge(FVector Direction)
+{
+        Direction.Z = 0.0f;
+        if (Direction.IsNearlyZero())
+        {
+                return;
+        }
+        if (LungeDuration <= 0.0f)
+        {
+                return;
+        }
+        Direction.Normalize();
+        LungeDirection = Direction;
+        LungeTimeLeft = LungeDuration;
+}
+void AUnshackledCharacterBase::StartLungeToward(AActor* Target)
+{
+        if (Target == nullptr)
+        {
+                return;
+        }
+        if (Target == this)
+        {
+                return;
+        }
+        StartLunge(Target->GetActorLocation() - GetActorLocation());
 }
 void AUnshackledCharacterBase::ApplyStatEffects()
 {
@@ -172,6 +345,7 @@ float AUnshackledCharacterBase::ApplyHit(float RawDamage, bool bTrueDamage, AUns
         Health->TakeHit(FinalDamage);
         float HealthAfter = Health->CurrentHealth;
         float DamageDealt = HealthBefore - HealthAfter;
+        StartHitFlash(DamageDealt);
         CheckForDeath(Attacker);
         if (Attacker != nullptr)
         {
@@ -316,6 +490,7 @@ void AUnshackledCharacterBase::AttackInDirection(FVector Direction)
         }
         bCanAttack = false;
         GetWorldTimerManager().SetTimer(AttackTimer, this, &AUnshackledCharacterBase::ResetAttack, AttackCooldown, false);
+        StartLunge(Direction);
         PerformBasicAttack(Direction);
 }
 void AUnshackledCharacterBase::PerformBasicAttack(FVector Direction)
@@ -507,6 +682,7 @@ void AUnshackledCharacterBase::FinishSpecialWindup()
         {
                 return;
         }
+        StartLunge(PendingSpecialAim);
         PerformSpecial(PendingSpecialAim);
 }
 void AUnshackledCharacterBase::ResetSpecial()
@@ -560,6 +736,7 @@ void AUnshackledCharacterBase::FinishUltimateWindup()
         {
                 return;
         }
+        StartLunge(PendingUltimateAim);
         PerformUltimate(PendingUltimateAim);
 }
 void AUnshackledCharacterBase::ResetUltimate()
