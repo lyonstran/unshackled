@@ -2,10 +2,12 @@
 #include "Components/GameMenuComponent.h"
 #include "Components/ItemMenuComponent.h"
 #include "Game/UnshackledGameInstance.h"
+#include "Battle/TurnBattleManager.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 UDialogueComponent::UDialogueComponent()
 {
@@ -66,6 +68,18 @@ bool UDialogueComponent::HasScene(FName SceneId)
 {
 	TArray<FDialogueLineRow> SceneLines = LoadSceneLines(SceneId);
 	return SceneLines.Num() > 0;
+}
+bool UDialogueComponent::SceneHasCue(FName SceneId, FName Cue)
+{
+	TArray<FDialogueLineRow> SceneLines = LoadSceneLines(SceneId);
+	for (int32 i = 0; i < SceneLines.Num(); i++)
+	{
+		if (SceneLines[i].Cue == Cue)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 bool UDialogueComponent::PlayScene(FName SceneId)
 {
@@ -198,16 +212,99 @@ void UDialogueComponent::ShowLine(int32 Index)
 	SelectedChoice = 0;
 	CrawlTravel = 0.0f;
 	LineStartTime = GetNow();
+	FName Cue = Lines[LineIndex].Cue;
+	if (!Cue.IsNone())
+	{
+		StartBlackout();
+		RunCue(Cue);
+	}
+}
+void UDialogueComponent::StartBlackout()
+{
+	bBlackoutActive = true;
+	BlackoutStartTime = GetNow();
+	LineStartTime = BlackoutStartTime + BlackoutHoldSeconds + BlackoutFadeSeconds;
+}
+void UDialogueComponent::RunCue(FName Cue)
+{
+	UWorld* World = GetWorld();
+	if (World == nullptr)
+	{
+		return;
+	}
+	TActorIterator<ATurnBattleManager> It(World);
+	if (It)
+	{
+		ATurnBattleManager* Manager = *It;
+		Manager->RunStoryCue(Cue);
+	}
+}
+float UDialogueComponent::GetBlackoutAlpha() const
+{
+	if (!bBlackoutActive)
+	{
+		return 0.0f;
+	}
+	float Elapsed = GetNow() - BlackoutStartTime;
+	if (Elapsed <= BlackoutHoldSeconds)
+	{
+		return 1.0f;
+	}
+	if (BlackoutFadeSeconds <= 0.0f)
+	{
+		return 0.0f;
+	}
+	float FadeElapsed = Elapsed - BlackoutHoldSeconds;
+	float Alpha = 1.0f - (FadeElapsed / BlackoutFadeSeconds);
+	return FMath::Clamp(Alpha, 0.0f, 1.0f);
+}
+float UDialogueComponent::GetTitleAlpha() const
+{
+	if (TitleFadeSeconds <= 0.0f)
+	{
+		return 1.0f;
+	}
+	float Elapsed = GetNow() - LineStartTime;
+	return FMath::Clamp(Elapsed / TitleFadeSeconds, 0.0f, 1.0f);
 }
 void UDialogueComponent::AdvanceLine()
 {
 	int32 NextIndex = LineIndex + 1;
-	if (NextIndex >= Lines.Num())
+	while (NextIndex < Lines.Num())
 	{
-		EndScene();
-		return;
+		if (IsLineAllowed(NextIndex))
+		{
+			ShowLine(NextIndex);
+			return;
+		}
+		NextIndex = NextIndex + 1;
 	}
-	ShowLine(NextIndex);
+	EndScene();
+}
+bool UDialogueComponent::IsLineAllowed(int32 Index) const
+{
+	FName WantedChoice = Lines[Index].AfterChoice;
+	if (WantedChoice.IsNone())
+	{
+		return true;
+	}
+	return WantedChoice == GetLastChoiceName();
+}
+FName UDialogueComponent::GetLastChoiceName() const
+{
+	if (LastChoiceIndex == 0)
+	{
+		return FName("A");
+	}
+	if (LastChoiceIndex == 1)
+	{
+		return FName("B");
+	}
+	if (LastChoiceIndex == 2)
+	{
+		return FName("C");
+	}
+	return NAME_None;
 }
 void UDialogueComponent::EndScene()
 {
@@ -218,6 +315,7 @@ void UDialogueComponent::EndScene()
 	}
 	bPlaying = false;
 	bShowingReply = false;
+	bBlackoutActive = false;
 	ActiveSceneId = NAME_None;
 	Lines.Empty();
 	RemoveMenuInput();
@@ -237,6 +335,17 @@ void UDialogueComponent::Confirm()
 	if (!bPlaying)
 	{
 		return;
+	}
+	if (GetBlackoutAlpha() > 0.0f)
+	{
+		return;
+	}
+	if (GetKind() == EDialogueLineKind::Title)
+	{
+		if (GetTitleAlpha() < 1.0f)
+		{
+			return;
+		}
 	}
 	if (!IsTextFullyShown())
 	{
@@ -398,6 +507,10 @@ FString UDialogueComponent::GetVisibleText() const
 	{
 		return FullText;
 	}
+	if (GetKind() == EDialogueLineKind::Title)
+	{
+		return FullText;
+	}
 	float Elapsed = GetNow() - LineStartTime;
 	int32 VisibleCount = FMath::FloorToInt(Elapsed * CharactersPerSecond);
 	if (VisibleCount >= FullText.Len())
@@ -417,6 +530,10 @@ bool UDialogueComponent::IsTextFullyShown() const
 		return true;
 	}
 	if (GetKind() == EDialogueLineKind::Crawl)
+	{
+		return true;
+	}
+	if (GetKind() == EDialogueLineKind::Title)
 	{
 		return true;
 	}

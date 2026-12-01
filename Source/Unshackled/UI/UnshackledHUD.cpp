@@ -20,7 +20,15 @@ void AUnshackledHUD::DrawHUD()
         for (TActorIterator<AUnshackledCharacterBase> It(GetWorld()); It; ++It)
         {
                 AUnshackledCharacterBase* Character = *It;
+                bool bShowBars = false;
                 if (Character != nullptr)
+                {
+                        if (!Character->IsHidden())
+                        {
+                                bShowBars = true;
+                        }
+                }
+                if (bShowBars)
                 {
                         DrawHealthBar(Character);
                         DrawManaBar(Character);
@@ -64,6 +72,15 @@ void AUnshackledHUD::DrawDialogue()
                 DrawDialogueHint(Dialogue);
                 return;
         }
+        if (Kind == EDialogueLineKind::Title)
+        {
+                DrawTitleCard(Dialogue);
+                if (Dialogue->GetTitleAlpha() >= 1.0f)
+                {
+                        DrawDialogueHint(Dialogue);
+                }
+                return;
+        }
         if (Kind == EDialogueLineKind::Tutorial)
         {
                 DrawTutorialPanel(Dialogue);
@@ -72,6 +89,48 @@ void AUnshackledHUD::DrawDialogue()
         }
         DrawDialogueBox(Dialogue);
         DrawDialogueHint(Dialogue);
+        DrawBlackout(Dialogue);
+}
+void AUnshackledHUD::DrawBlackout(UDialogueComponent* Dialogue)
+{
+        float Alpha = Dialogue->GetBlackoutAlpha();
+        if (Alpha <= 0.0f)
+        {
+                return;
+        }
+        DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, Alpha), 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+}
+void AUnshackledHUD::DrawTitleCard(UDialogueComponent* Dialogue)
+{
+        float Alpha = Dialogue->GetTitleAlpha();
+        DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, Alpha), 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+        if (Alpha < 1.0f)
+        {
+                return;
+        }
+        float CenterX = Canvas->SizeX / 2.0f;
+        float TextTop = (Canvas->SizeY - GetLineHeight(TitleTextScale)) / 2.0f;
+        FLinearColor TitleColor = FLinearColor(1.0f, 0.85f, 0.4f, 1.0f);
+        DrawMenuText(Dialogue->GetCurrentFullText(), TitleColor, CenterX, TextTop, TitleTextScale);
+}
+TArray<FString> AUnshackledHUD::WrapParagraphs(FString Text, float MaxWidth, float Scale)
+{
+        TArray<FString> AllLines;
+        TArray<FString> Paragraphs;
+        Text.ParseIntoArray(Paragraphs, TEXT("|"), false);
+        for (int32 i = 0; i < Paragraphs.Num(); i++)
+        {
+                TArray<FString> Wrapped = WrapText(Paragraphs[i], MaxWidth, Scale);
+                if (Wrapped.Num() == 0)
+                {
+                        AllLines.Add(TEXT(""));
+                }
+                for (int32 j = 0; j < Wrapped.Num(); j++)
+                {
+                        AllLines.Add(Wrapped[j]);
+                }
+        }
+        return AllLines;
 }
 float AUnshackledHUD::GetLineHeight(float Scale)
 {
@@ -237,7 +296,7 @@ void AUnshackledHUD::DrawCrawl(UDialogueComponent* Dialogue)
 {
         DrawRect(FLinearColor::Black, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
         float CrawlWidth = Canvas->SizeX * CrawlWidthFraction;
-        TArray<FString> Lines = WrapText(Dialogue->GetCurrentFullText(), CrawlWidth, CrawlTextScale);
+        TArray<FString> Lines = WrapParagraphs(Dialogue->GetCurrentFullText(), CrawlWidth, CrawlTextScale);
         float LineHeight = GetLineHeight(CrawlTextScale);
         float TotalHeight = LineHeight * Lines.Num();
         Dialogue->SetCrawlTravel(Canvas->SizeY + TotalHeight);

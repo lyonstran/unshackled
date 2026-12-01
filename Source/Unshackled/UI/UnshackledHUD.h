@@ -104,6 +104,8 @@ public:
         float CrawlTextScale = 1.6f;
         UPROPERTY(EditAnywhere, Category = "Dialogue")
         float CrawlWidthFraction = 0.6f;
+        UPROPERTY(EditAnywhere, Category = "Dialogue")
+        float TitleTextScale = 4.0f;
 protected:
         virtual void DrawExtraHUD();
         void DrawDialogue();
@@ -111,6 +113,9 @@ protected:
         void DrawDialogueChoices(class UDialogueComponent* Dialogue, float BoxTop);
         void DrawTutorialPanel(class UDialogueComponent* Dialogue);
         void DrawCrawl(class UDialogueComponent* Dialogue);
+        TArray<FString> WrapParagraphs(FString Text, float MaxWidth, float Scale);
+        void DrawTitleCard(class UDialogueComponent* Dialogue);
+        void DrawBlackout(class UDialogueComponent* Dialogue);
         void DrawDialogueHint(class UDialogueComponent* Dialogue);
         void DrawRevealedLines(TArray<FString> Lines, int32 VisibleCount, float Left, float Top, float Scale, FLinearColor Color);
         TArray<FString> WrapText(FString Text, float MaxWidth, float Scale);

@@ -63,6 +63,10 @@ void ARecruitPointActor::BeginPlay()
 	if (bWaitForWaves)
 	{
 		SetLookVisible(false);
+		if (JoinBeforeWave <= 0)
+		{
+			bJoinsAfterStart = true;
+		}
 	}
 	else
 	{
@@ -92,6 +96,11 @@ void ARecruitPointActor::ApplyLook()
 void ARecruitPointActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (bJoinsAfterStart)
+	{
+		UpdateJoinAfterStart();
+		return;
+	}
 	if (bWaitingForScene)
 	{
 		UpdateRecruitScene();
@@ -104,6 +113,26 @@ void ARecruitPointActor::Tick(float DeltaTime)
 			ShowPrompt();
 		}
 	}
+}
+bool ARecruitPointActor::IsStartScenePlaying() const
+{
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue == nullptr)
+	{
+		return false;
+	}
+	FString SceneText = FString::Printf(TEXT("F%d_Start"), RecruitFloor);
+	return Dialogue->IsSceneActive(FName(*SceneText));
+}
+void ARecruitPointActor::UpdateJoinAfterStart()
+{
+	if (IsStartScenePlaying())
+	{
+		return;
+	}
+	bJoinsAfterStart = false;
+	SetActorLocation(GetLeaderSpawnLocation());
+	FinishRecruit();
 }
 bool ARecruitPointActor::IsWaitingForWave(int32 FloorNumber, int32 WaveNumber) const
 {

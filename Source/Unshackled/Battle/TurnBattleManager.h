@@ -60,6 +60,9 @@ class UNSHACKLED_API ATurnBattleManager : public AActor
 public:
 	ATurnBattleManager();
 	virtual void Tick(float DeltaTime) override;
+	void RunStoryCue(FName Cue);
+	bool IsIntroPlaying() const;
+	void WinForTesting();
 	bool TryPlayerMove(int32 MemberIndex, FName EntryName, int32 TargetIndex);
 	bool CanMemberAct(int32 MemberIndex) const;
 	void MenuStep(int32 Horizontal, int32 Vertical);
@@ -223,11 +226,22 @@ private:
 	float EndTimer = 0.0f;
 	bool bEndHandled = false;
 	bool bWaitingForContinue = false;
+	bool bIntroPlaying = false;
+	FName IntroSceneId;
 	bool bWinSceneStarted = false;
 	bool bWinScenePlaying = false;
 	FName WinSceneId;
 	UDialogueComponent* FindDialogue() const;
 	void PlayBossIntroScene();
+	void PrepareStoryStage(UDialogueComponent* Dialogue);
+	void UpdateIntroScene();
+	void SetExcludedMembersHidden(bool bHideMembers);
+	void RevealBoss();
+	void RevealSummons();
+	void StartBossVanish();
+	float GetWinDelay() const;
+	bool IsLastFloor() const;
+	bool PlayEndingScene(UUnshackledGameInstance* GameInstanceRef);
 	bool UpdateWinScene();
 	void CheckDebugKeys();
 	void SpawnMissingParty();

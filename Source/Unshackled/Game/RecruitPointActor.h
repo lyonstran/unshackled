@@ -62,9 +62,12 @@ protected:
 	bool PlayRecruitScene();
 	void UpdateRecruitScene();
 	void FinishRecruit();
+	bool IsStartScenePlaying() const;
+	void UpdateJoinAfterStart();
 	UPROPERTY()
 	UStaticMesh* SphereMesh = nullptr;
 	bool bReady = false;
 	bool bWaitingForScene = false;
+	bool bJoinsAfterStart = false;
 	FName RecruitSceneId;
 };

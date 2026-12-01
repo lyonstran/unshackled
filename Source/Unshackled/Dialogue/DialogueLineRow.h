@@ -9,7 +9,8 @@ enum class EDialogueLineKind : uint8
 	Line,
 	Narration,
 	Tutorial,
-	Crawl
+	Crawl,
+	Title
 };
 USTRUCT(BlueprintType)
 struct FDialogueLineRow : public FTableRowBase
@@ -39,4 +40,8 @@ struct FDialogueLineRow : public FTableRowBase
 	FString ReplyC;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TSoftObjectPtr<UTexture2D> Portrait;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName AfterChoice;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Cue;
 };

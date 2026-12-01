@@ -1,5 +1,6 @@
 #include "UnshackledGameInstance.h"
 #include "Characters/PartyMemberCharacter.h"
+#include "Battle/TurnBattleManager.h"
 #include "Components/HealthComponent.h"
 #include "Components/StatsComponent.h"
 #include "EngineUtils.h"
@@ -735,6 +736,61 @@ void UUnshackledGameInstance::GiveStarterItems()
 {
 	AddItem(FName("HealthPotion_Basic"), StarterHealthPotions);
 	AddItem(FName("ManaPotion_Basic"), StarterManaPotions);
+}
+void UUnshackledGameInstance::SetFloorForTesting(int32 Floor, int32 AlliesRecruited)
+{
+	CurrentFloor = FMath::Clamp(Floor, 1, MaxFloor);
+	RecruitedIds.Empty();
+	RecruitedIds.Add(FName("Sirius"));
+	if (AlliesRecruited >= 1)
+	{
+		RecruitedIds.Add(FName("Malkholm"));
+	}
+	if (AlliesRecruited >= 2)
+	{
+		RecruitedIds.Add(FName("Hanuboy"));
+	}
+	if (AlliesRecruited >= 3)
+	{
+		RecruitedIds.Add(FName("Kalia"));
+	}
+	FloorStartRecruitedIds = RecruitedIds;
+	FloorStartStates.Empty();
+}
+void UUnshackledGameInstance::GoToFloor(int32 Floor)
+{
+	SetFloorForTesting(Floor, Floor - 1);
+	if (IsLastFloor())
+	{
+		CheckpointLevelName = FinalLevelName;
+	}
+	else
+	{
+		CheckpointLevelName = OverworldLevelName;
+	}
+	UGameplayStatics::OpenLevel(this, CheckpointLevelName);
+}
+void UUnshackledGameInstance::GoToBoss(int32 Floor)
+{
+	SetFloorForTesting(Floor, Floor);
+	if (IsLastFloor())
+	{
+		CheckpointLevelName = FinalLevelName;
+	}
+	else
+	{
+		CheckpointLevelName = FName("Level_Boss");
+	}
+	UGameplayStatics::OpenLevel(this, CheckpointLevelName);
+}
+void UUnshackledGameInstance::WinBattle()
+{
+	TActorIterator<ATurnBattleManager> It(GetWorld());
+	if (It)
+	{
+		ATurnBattleManager* Manager = *It;
+		Manager->WinForTesting();
+	}
 }
 void UUnshackledGameInstance::GiveAllItems()
 {

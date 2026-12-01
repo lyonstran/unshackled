@@ -14,6 +14,10 @@ void ABattleHUD::DrawExtraHUD()
 	{
 		return;
 	}
+	if (Manager->IsIntroPlaying())
+	{
+		return;
+	}
 	DrawBossPanel(Manager);
 	DrawSummonCards(Manager);
 	DrawPhaseLabel(Manager);

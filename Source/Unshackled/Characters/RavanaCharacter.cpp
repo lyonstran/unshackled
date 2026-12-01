@@ -26,6 +26,10 @@ void ARavanaCharacter::OnBattleRoundStart(ATurnBattleManager* Manager)
 	TickWindFunnel(Manager);
 	TickGale(Manager);
 }
+void ARavanaCharacter::SpawnStorySummons(ATurnBattleManager* Manager)
+{
+	SpawnChimeraIfNeeded(Manager);
+}
 void ARavanaCharacter::BeforeMemberAction(ATurnBattleManager* Manager, int32 MemberIndex, FName EntryName)
 {
 	Super::BeforeMemberAction(Manager, MemberIndex, EntryName);

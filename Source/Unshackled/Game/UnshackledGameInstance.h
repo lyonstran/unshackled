@@ -28,6 +28,10 @@ public:
 	FName TitleLevelName = FName("Level_Title");
 	UPROPERTY(EditAnywhere, Category = "Levels")
 	FName OverworldLevelName = FName("Level_Prototype");
+	UPROPERTY(EditAnywhere, Category = "Levels")
+	FName FinalLevelName = FName("Level_Final");
+	UPROPERTY(EditAnywhere, Category = "Story")
+	FName EndingSceneId = FName("Ending");
 	UPROPERTY(EditAnywhere, Category = "Save")
 	FString SaveSlotName = TEXT("UnshackledSave");
 	UPROPERTY(EditAnywhere, Category = "Save")
@@ -121,7 +125,14 @@ public:
 	void RestoreFloorStartInventory();
 	UFUNCTION(Exec)
 	void GiveAllItems();
+	UFUNCTION(Exec)
+	void GoToFloor(int32 Floor);
+	UFUNCTION(Exec)
+	void GoToBoss(int32 Floor);
+	UFUNCTION(Exec)
+	void WinBattle();
 private:
+	void SetFloorForTesting(int32 Floor, int32 AlliesRecruited);
 	TArray<FName> RecruitedIds;
 	TArray<FName> FloorStartRecruitedIds;
 	TArray<FCharacterState> FloorStartStates;

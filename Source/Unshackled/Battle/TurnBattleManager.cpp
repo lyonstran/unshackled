@@ -56,7 +56,130 @@ void ATurnBattleManager::PlayBossIntroScene()
 	{
 		return;
 	}
-	Dialogue->PlayScene(GameInstanceRef->GetFloorSceneId(TEXT("BossIntro")));
+	IntroSceneId = GameInstanceRef->GetFloorSceneId(TEXT("BossIntro"));
+	bIntroPlaying = Dialogue->PlayScene(IntroSceneId);
+	if (bIntroPlaying)
+	{
+		PrepareStoryStage(Dialogue);
+	}
+}
+void ATurnBattleManager::PrepareStoryStage(UDialogueComponent* Dialogue)
+{
+	if (Boss == nullptr)
+	{
+		return;
+	}
+	if (!Dialogue->SceneHasCue(IntroSceneId, FName("RevealBoss")))
+	{
+		return;
+	}
+	Boss->SetActorHiddenInGame(true);
+	SetExcludedMembersHidden(false);
+}
+void ATurnBattleManager::UpdateIntroScene()
+{
+	if (!bIntroPlaying)
+	{
+		return;
+	}
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue != nullptr)
+	{
+		if (Dialogue->IsSceneActive(IntroSceneId))
+		{
+			return;
+		}
+	}
+	bIntroPlaying = false;
+	RevealBoss();
+}
+bool ATurnBattleManager::IsIntroPlaying() const
+{
+	return bIntroPlaying;
+}
+void ATurnBattleManager::WinForTesting()
+{
+	if (bIntroPlaying)
+	{
+		return;
+	}
+	if (Boss == nullptr)
+	{
+		return;
+	}
+	Boss->TakeExecute(nullptr);
+	CheckForEnd();
+}
+void ATurnBattleManager::RunStoryCue(FName Cue)
+{
+	if (Cue == FName("RevealBoss"))
+	{
+		RevealBoss();
+	}
+	if (Cue == FName("RevealSummons"))
+	{
+		RevealSummons();
+	}
+}
+void ATurnBattleManager::RevealBoss()
+{
+	if (Boss == nullptr)
+	{
+		return;
+	}
+	Boss->SetActorHiddenInGame(false);
+	SetExcludedMembersHidden(true);
+}
+void ATurnBattleManager::RevealSummons()
+{
+	if (Boss == nullptr)
+	{
+		return;
+	}
+	Boss->SpawnStorySummons(this);
+}
+void ATurnBattleManager::SetExcludedMembersHidden(bool bHideMembers)
+{
+	for (TActorIterator<APartyMemberCharacter> It(GetWorld()); It; ++It)
+	{
+		APartyMemberCharacter* Member = *It;
+		if (IsExcludedFromBattle(Member))
+		{
+			Member->SetActorHiddenInGame(bHideMembers);
+		}
+	}
+}
+bool ATurnBattleManager::IsLastFloor() const
+{
+	UUnshackledGameInstance* GameInstanceRef = GetUnshackledGameInstance();
+	if (GameInstanceRef == nullptr)
+	{
+		return false;
+	}
+	return GameInstanceRef->IsLastFloor();
+}
+void ATurnBattleManager::StartBossVanish()
+{
+	if (Boss == nullptr)
+	{
+		return;
+	}
+	if (IsLastFloor())
+	{
+		Boss->StartVanish();
+	}
+}
+float ATurnBattleManager::GetWinDelay() const
+{
+	if (Boss == nullptr)
+	{
+		return WinInputDelay;
+	}
+	if (IsLastFloor())
+	{
+		return WinInputDelay + Boss->VanishDuration;
+	}
+	return WinInputDelay;
 }
 bool ATurnBattleManager::UpdateWinScene()
 {
@@ -410,6 +533,10 @@ void ATurnBattleManager::MenuStep(int32 Horizontal, int32 Vertical)
 }
 void ATurnBattleManager::MenuConfirm()
 {
+	if (bIntroPlaying)
+	{
+		return;
+	}
 	if (State == EBattleState::Won)
 	{
 		if (bWaitingForContinue)
@@ -979,6 +1106,10 @@ void ATurnBattleManager::NotifyPlayerPhaseStart()
 }
 void ATurnBattleManager::FlushPhaseStart()
 {
+	if (bIntroPlaying)
+	{
+		return;
+	}
 	if (!bPhaseStartPending)
 	{
 		return;
@@ -1160,6 +1291,11 @@ void ATurnBattleManager::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	StopRealTimeManaRegen();
 	HoldPartyInPlace();
+	UpdateIntroScene();
+	if (bIntroPlaying)
+	{
+		return;
+	}
 	CheckDebugKeys();
 	if (State == EBattleState::PlayerPhase)
 	{
@@ -1183,7 +1319,7 @@ void ATurnBattleManager::TickEnd(float DeltaTime)
 	EndTimer = EndTimer + DeltaTime;
 	if (State == EBattleState::Won)
 	{
-		if (EndTimer >= WinInputDelay)
+		if (EndTimer >= GetWinDelay())
 		{
 			if (UpdateWinScene())
 			{
@@ -1247,12 +1383,29 @@ void ATurnBattleManager::LeaveAfterWin()
 	ReviveFallenMembers();
 	if (GameInstanceRef->IsLastFloor())
 	{
-		ShowBanner(TEXT("You escaped!"), FLinearColor(1.0f, 0.85f, 0.2f, 1.0f));
+		if (!PlayEndingScene(GameInstanceRef))
+		{
+			ShowBanner(TEXT("Finish"), FLinearColor(1.0f, 0.85f, 0.2f, 1.0f));
+		}
 		return;
 	}
 	GameInstanceRef->AdvanceFloor();
-	GameInstanceRef->ReachCheckpoint(OverworldLevelName);
-	UGameplayStatics::OpenLevel(this, OverworldLevelName);
+	FName NextLevelName = OverworldLevelName;
+	if (GameInstanceRef->IsLastFloor())
+	{
+		NextLevelName = GameInstanceRef->FinalLevelName;
+	}
+	GameInstanceRef->ReachCheckpoint(NextLevelName);
+	UGameplayStatics::OpenLevel(this, NextLevelName);
+}
+bool ATurnBattleManager::PlayEndingScene(UUnshackledGameInstance* GameInstanceRef)
+{
+	UDialogueComponent* Dialogue = FindDialogue();
+	if (Dialogue == nullptr)
+	{
+		return false;
+	}
+	return Dialogue->PlaySceneThenOpenLevel(GameInstanceRef->EndingSceneId, GameInstanceRef->TitleLevelName);
 }
 void ATurnBattleManager::LeaveAfterLoss()
 {
@@ -1592,6 +1745,7 @@ void ATurnBattleManager::CheckForEnd()
 		{
 			State = EBattleState::Won;
 			HideSummons();
+			StartBossVanish();
 			ShowBanner(TEXT("Victory!"), FLinearColor::Green);
 			return;
 		}

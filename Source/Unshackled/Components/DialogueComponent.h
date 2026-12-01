@@ -21,10 +21,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Dialogue")
 	float CrawlPixelsPerSecond = 40.0f;
 	UPROPERTY(EditAnywhere, Category = "Dialogue")
+	float BlackoutHoldSeconds = 0.5f;
+	UPROPERTY(EditAnywhere, Category = "Dialogue")
+	float BlackoutFadeSeconds = 0.5f;
+	UPROPERTY(EditAnywhere, Category = "Dialogue")
+	float TitleFadeSeconds = 1.5f;
+	UPROPERTY(EditAnywhere, Category = "Dialogue")
 	float PressThreshold = 0.5f;
 	UPROPERTY(EditAnywhere, Category = "Dialogue")
 	float ReleaseThreshold = 0.3f;
 	bool HasScene(FName SceneId);
+	bool SceneHasCue(FName SceneId, FName Cue);
 	bool PlayScene(FName SceneId);
 	bool PlaySceneThenOpenLevel(FName SceneId, FName LevelName);
 	bool IsPlaying() const;
@@ -47,6 +54,8 @@ public:
 	UTexture2D* GetPortrait() const;
 	float GetCrawlOffset() const;
 	void SetCrawlTravel(float Pixels);
+	float GetBlackoutAlpha() const;
+	float GetTitleAlpha() const;
 protected:
 	virtual void BeginPlay() override;
 private:
@@ -64,6 +73,8 @@ private:
 	int32 SelectedChoice = 0;
 	int32 LastChoiceIndex = -1;
 	float LineStartTime = 0.0f;
+	float BlackoutStartTime = 0.0f;
+	bool bBlackoutActive = false;
 	float CrawlTravel = 0.0f;
 	FString ReplySpeaker;
 	FString ReplyText;
@@ -72,6 +83,10 @@ private:
 	void StartNextQueuedScene();
 	void ShowLine(int32 Index);
 	void AdvanceLine();
+	bool IsLineAllowed(int32 Index) const;
+	FName GetLastChoiceName() const;
+	void RunCue(FName Cue);
+	void StartBlackout();
 	void PickChoice();
 	void EndScene();
 	void UpdateCrawl();

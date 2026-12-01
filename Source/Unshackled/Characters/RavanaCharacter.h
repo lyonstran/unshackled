@@ -12,6 +12,7 @@ public:
 	ARavanaCharacter();
 	virtual void Tick(float DeltaTime) override;
 	virtual void OnBattleRoundStart(ATurnBattleManager* Manager) override;
+	virtual void SpawnStorySummons(ATurnBattleManager* Manager) override;
 	virtual void BeforeMemberAction(ATurnBattleManager* Manager, int32 MemberIndex, FName EntryName) override;
 	virtual void OnBossPhaseStart(ATurnBattleManager* Manager) override;
 	virtual void OnRetributionCompleted(ATurnBattleManager* Manager, int32 MemberIndex) override;
