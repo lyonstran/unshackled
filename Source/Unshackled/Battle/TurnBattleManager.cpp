@@ -263,7 +263,7 @@ void ATurnBattleManager::SpawnMissingParty()
 			if (FindMemberByRow(Slot.CharacterId) == nullptr)
 			{
 				SpawnedCount = SpawnedCount + 1;
-				FVector SpawnLocation = Origin + FVector(0.0f, PartySpacing * SpawnedCount, 0.0f);
+				FVector SpawnLocation = Origin + (PartyStepOffset * (float)SpawnedCount);
 				FActorSpawnParameters SpawnParams;
 				SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 				World->SpawnActor<APartyMemberCharacter>(Slot.MemberClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
@@ -314,6 +314,7 @@ void ATurnBattleManager::FindParty()
 	for (TActorIterator<APartyMemberCharacter> It(GetWorld()); It; ++It)
 	{
 		APartyMemberCharacter* Member = *It;
+		Member->CameraArm->TargetOffset = BattleCameraOffset;
 		if (IsExcludedFromBattle(Member))
 		{
 			Member->SetActorHiddenInGame(true);

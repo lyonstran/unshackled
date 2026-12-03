@@ -129,7 +129,7 @@ void AHybridFloorDirectorCharacter::TickCharging(float DeltaTime)
 		StepLength = ChargeDistanceLeft;
 	}
 	FVector NewLocation = GetActorLocation() + (ChargeDirection * StepLength);
-	SetActorLocation(NewLocation);
+	MoveWithoutPassingWalls(NewLocation);
 	ChargeDistanceLeft = ChargeDistanceLeft - StepLength;
 	AUnshackledCharacterBase* Victim = FindRamVictim();
 	if (Victim != nullptr)
@@ -433,6 +433,7 @@ void AHybridFloorDirectorCharacter::SummonPair()
 		float AngleRadians = FMath::DegreesToRadians(AngleDegrees);
 		FVector RingOffset = FVector(FMath::Cos(AngleRadians), FMath::Sin(AngleRadians), 0.0f) * SummonRingRadius;
 		FVector SpawnLocation = GetActorLocation() + RingOffset;
+		SpawnLocation = GetWallSafeLocation(GetActorLocation(), SpawnLocation);
 		AEnemyCharacter* NewEnemy = GetWorld()->SpawnActor<AEnemyCharacter>(ChosenClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
 		if (NewEnemy != nullptr)
 		{

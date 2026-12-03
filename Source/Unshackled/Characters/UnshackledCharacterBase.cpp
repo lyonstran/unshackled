@@ -1,5 +1,7 @@
 ﻿#include "UnshackledCharacterBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/HitResult.h"
 #include "PaperFlipbookComponent.h"
 #include "PaperFlipbook.h"
 #include "Kismet/GameplayStatics.h"
@@ -748,4 +750,62 @@ void AUnshackledCharacterBase::PerformSpecial(FVector AimDirection)
 }
 void AUnshackledCharacterBase::PerformUltimate(FVector AimDirection)
 {
+}
+float AUnshackledCharacterBase::GetDistanceToWall(FVector StartLocation, FVector EndLocation)
+{
+        FHitResult WallHit;
+        FCollisionObjectQueryParams ObjectParams;
+        ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+        FCollisionQueryParams QueryParams;
+        QueryParams.AddIgnoredActor(this);
+        bool bHitWall = GetWorld()->LineTraceSingleByObjectType(WallHit, StartLocation, EndLocation, ObjectParams, QueryParams);
+        if (!bHitWall)
+        {
+                return -1.0f;
+        }
+        return WallHit.Distance;
+}
+bool AUnshackledCharacterBase::HasWallBetween(FVector StartLocation, FVector EndLocation)
+{
+        FVector TraceStart = StartLocation;
+        TraceStart.Z = GetActorLocation().Z;
+        FVector TraceEnd = EndLocation;
+        TraceEnd.Z = GetActorLocation().Z;
+        float DistanceToWall = GetDistanceToWall(TraceStart, TraceEnd);
+        if (DistanceToWall < 0.0f)
+        {
+                return false;
+        }
+        return true;
+}
+FVector AUnshackledCharacterBase::GetWallSafeLocation(FVector StartLocation, FVector DesiredLocation)
+{
+        FVector TraceStart = StartLocation;
+        TraceStart.Z = DesiredLocation.Z;
+        FVector MoveDirection = DesiredLocation - TraceStart;
+        float MoveLength = MoveDirection.Size();
+        if (MoveLength <= 0.0f)
+        {
+                return DesiredLocation;
+        }
+        MoveDirection = MoveDirection / MoveLength;
+        float Padding = GetCapsuleComponent()->GetScaledCapsuleRadius() + WallGap;
+        FVector TraceEnd = DesiredLocation + (MoveDirection * Padding);
+        float DistanceToWall = GetDistanceToWall(TraceStart, TraceEnd);
+        if (DistanceToWall < 0.0f)
+        {
+                return DesiredLocation;
+        }
+        float SafeDistance = DistanceToWall - Padding;
+        if (SafeDistance < 0.0f)
+        {
+                SafeDistance = 0.0f;
+        }
+        FVector SafeLocation = TraceStart + (MoveDirection * SafeDistance);
+        return SafeLocation;
+}
+void AUnshackledCharacterBase::MoveWithoutPassingWalls(FVector DesiredLocation)
+{
+        FVector SafeLocation = GetWallSafeLocation(GetActorLocation(), DesiredLocation);
+        SetActorLocation(SafeLocation);
 }

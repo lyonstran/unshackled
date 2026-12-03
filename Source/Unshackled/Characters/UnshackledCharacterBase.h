@@ -20,6 +20,10 @@ public:
         void UseSpecial(FVector AimDirection);
         void UseUltimate(FVector AimDirection);
         FVector GetFacingDirection() const;
+        float GetDistanceToWall(FVector StartLocation, FVector EndLocation);
+        bool HasWallBetween(FVector StartLocation, FVector EndLocation);
+        FVector GetWallSafeLocation(FVector StartLocation, FVector DesiredLocation);
+        void MoveWithoutPassingWalls(FVector DesiredLocation);
         float ApplyHit(float RawDamage, bool bTrueDamage, AUnshackledCharacterBase* Attacker);
         bool TakeExecute(AUnshackledCharacterBase* Attacker);
         void DealDamage(AUnshackledCharacterBase* Target, float AbilityScale, bool bTrueDamage);
@@ -85,6 +89,8 @@ public:
         float LungeDistance = 30.0f;
         UPROPERTY(EditAnywhere, Category = "Visuals")
         float LungeDuration = 0.16f;
+        UPROPERTY(EditAnywhere, Category = "Walls")
+        float WallGap = 5.0f;
 protected:
         virtual void BeginPlay() override;
         virtual void Die();

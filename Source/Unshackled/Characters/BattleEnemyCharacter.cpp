@@ -8,6 +8,11 @@ ABattleEnemyCharacter::ABattleEnemyCharacter()
 {
 	bIsEnemy = true;
 }
+void ABattleEnemyCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	FacingDirection = FVector(0.0f, -1.0f, 0.0f);
+}
 FName ABattleEnemyCharacter::GetMoveSetKey() const
 {
 	if (!MoveSetId.IsNone())

@@ -118,7 +118,7 @@ void AFloorDirectorCharacter::TickCharging(float DeltaTime)
                 StepLength = ChargeDistanceLeft;
         }
         FVector NewLocation = GetActorLocation() + (ChargeDirection * StepLength);
-        SetActorLocation(NewLocation);
+        MoveWithoutPassingWalls(NewLocation);
         ChargeDistanceLeft = ChargeDistanceLeft - StepLength;
         AUnshackledCharacterBase* Victim = FindRamVictim();
         if (Victim != nullptr)

@@ -49,7 +49,6 @@ Sirius dialogue options:
 
 *Enter floor 2: In this cutscene, they see bodies of prisoners piled up (as opposed to the first floor the bodies are scattered around the map)*
 
-Sirius: *Gasp* oh no... 
 Mal'Kholm: This prison has a blood debt to pay, and we'll see to it that our fallen allies efforts were not in vain. Our retribution carries on. 
 Sirius dialogue choices: 
 	a. I'm scared...

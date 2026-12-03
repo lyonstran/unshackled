@@ -176,7 +176,7 @@ void AHoundCharacter::TickPouncing(float DeltaTime)
 	{
 		StepLength = Distance;
 	}
-	SetActorLocation(GetActorLocation() + (Direction * StepLength));
+	MoveWithoutPassingWalls(GetActorLocation() + (Direction * StepLength));
 	PounceTimeLeft = PounceTimeLeft - DeltaTime;
 	if (PounceTimeLeft <= 0.0f)
 	{
@@ -224,7 +224,7 @@ void AHoundCharacter::TickLeapingBack(float DeltaTime)
 	{
 		StepLength = LeapDistanceLeft;
 	}
-	SetActorLocation(GetActorLocation() + (LeapDirection * StepLength));
+	MoveWithoutPassingWalls(GetActorLocation() + (LeapDirection * StepLength));
 	LeapDistanceLeft = LeapDistanceLeft - StepLength;
 	if (LeapDistanceLeft <= 0.0f)
 	{

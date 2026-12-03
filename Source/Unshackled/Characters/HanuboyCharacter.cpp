@@ -95,7 +95,7 @@ void AHanuboyCharacter::KnockBack(AUnshackledCharacterBase* Target)
         }
         PushDirection.Normalize();
         FVector NewLocation = Target->GetActorLocation() + (PushDirection * BallKnockbackDistance);
-        Target->SetActorLocation(NewLocation);
+        Target->MoveWithoutPassingWalls(NewLocation);
 }
 void AHanuboyCharacter::PerformSpecial(FVector AimDirection)
 {
@@ -371,6 +371,12 @@ void AHanuboyCharacter::TickGroundedOut(float DeltaTime)
                 GroundedState = EHanuboyGroundedState::Back;
                 return;
         }
+        if (HasWallBetween(GetActorLocation(), GroundedTarget->GetActorLocation()))
+        {
+                GroundedTarget = nullptr;
+                GroundedState = EHanuboyGroundedState::Back;
+                return;
+        }
         bool bArrived = MoveTowardPoint(GroundedTarget->GetActorLocation(), GroundedStopDistance, DeltaTime);
         if (bArrived)
         {
@@ -381,6 +387,12 @@ void AHanuboyCharacter::TickGroundedOut(float DeltaTime)
 }
 void AHanuboyCharacter::TickGroundedBack(float DeltaTime)
 {
+        if (HasWallBetween(GetActorLocation(), GroundedHome))
+        {
+                GroundedState = EHanuboyGroundedState::Idle;
+                GroundedWaitLeft = GroundedInterval;
+                return;
+        }
         bool bArrived = MoveTowardPoint(GroundedHome, 10.0f, DeltaTime);
         if (bArrived)
         {
@@ -425,7 +437,7 @@ bool AHanuboyCharacter::MoveTowardPoint(FVector Destination, float StopDistance,
                 StepLength = Distance;
         }
         FVector StepDirection = ToDestination / Distance;
-        SetActorLocation(GetActorLocation() + (StepDirection * StepLength));
+        MoveWithoutPassingWalls(GetActorLocation() + (StepDirection * StepLength));
         return false;
 }
 void AHanuboyCharacter::BashTarget(AUnshackledCharacterBase* Target)

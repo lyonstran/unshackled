@@ -375,6 +375,7 @@ bool AMalkholmCharacter::TryYankLeader()
                 return false;
         }
         FVector YankLocation = GetActorLocation() + FVector(YankOffset, 0.0f, 0.0f);
+        YankLocation = Leader->GetWallSafeLocation(GetActorLocation(), YankLocation);
         Leader->SetActorLocation(YankLocation);
         LeaderController->SwitchTo(this);
         return true;
@@ -428,7 +429,7 @@ void AMalkholmCharacter::KnockBack(AUnshackledCharacterBase* Target)
         }
         Direction.Normalize();
         FVector NewLocation = Target->GetActorLocation() + (Direction * WhipKnockbackDistance);
-        Target->SetActorLocation(NewLocation);
+        Target->MoveWithoutPassingWalls(NewLocation);
 }
 void AMalkholmCharacter::PerformUltimate(FVector AimDirection)
 {
@@ -515,7 +516,7 @@ void AMalkholmCharacter::TickUltimateDash(float DeltaTime)
                 StepLength = Distance;
         }
         FVector StepDirection = ToTarget / Distance;
-        SetActorLocation(GetActorLocation() + (StepDirection * StepLength));
+        MoveWithoutPassingWalls(GetActorLocation() + (StepDirection * StepLength));
 }
 void AMalkholmCharacter::FinishUltimateDash()
 {

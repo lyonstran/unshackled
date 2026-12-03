@@ -284,6 +284,7 @@ void AMagicFloorDirectorCharacter::SummonPair()
 		float AngleRadians = FMath::DegreesToRadians(AngleDegrees);
 		FVector RingOffset = FVector(FMath::Cos(AngleRadians), FMath::Sin(AngleRadians), 0.0f) * SummonRingRadius;
 		FVector SpawnLocation = GetActorLocation() + RingOffset;
+		SpawnLocation = GetWallSafeLocation(GetActorLocation(), SpawnLocation);
 		AEnemyCharacter* NewEnemy = GetWorld()->SpawnActor<AEnemyCharacter>(ChosenClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
 		if (NewEnemy != nullptr)
 		{

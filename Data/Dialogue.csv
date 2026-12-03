@@ -27,7 +27,6 @@ F1_BossWin_01,F1_BossWin,Line,Sirius,,"Jeez, that was hard.",Cakewalk.,,,,,,/Gam
 F1_BossWin_02,F1_BossWin,Line,Mal'Kholm,"Yet despite that, we didn't falter. Our retribution carries on.",,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Malkholm.Portrait_Malkholm,A,
 F1_BossWin_03,F1_BossWin,Line,Mal'Kholm,"I hope your confidence does not blind you of our goal in sight. That was a splendid display of our prowess though, I admit.",,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Malkholm.Portrait_Malkholm,B,
 F2_Start_01,F2_Start,Narration,,The bodies of prisoners lie in piles across the floor.,,,,,,,,,,
-F2_Start_02,F2_Start,Line,Sirius,*Gasp* Oh no...,,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Sirius.Portrait_Sirius,,
 F2_Start_03,F2_Start,Line,Mal'Kholm,"This prison has a blood debt to pay, and we'll see to it that our fallen allies' efforts were not in vain. Our retribution carries on.",,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Malkholm.Portrait_Malkholm,,
 F2_Start_04,F2_Start,Line,Sirius,,I'm scared...,Let us see through with that.,Never forgotten.,,,,,/Game/Art/Sprites/Portraits/Portrait_Sirius.Portrait_Sirius,,
 F2_Start_05,F2_Start,Line,Mal'Kholm,Cowardice cannot be tolerated now.,,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Malkholm.Portrait_Malkholm,A,

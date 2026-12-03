@@ -196,6 +196,7 @@ void AKaliaCharacter::BlinkBehind(AUnshackledCharacterBase* Target, FVector Dire
 {
         FVector BehindLocation = Target->GetActorLocation() + (Direction * BlinkBehindDistance);
         BehindLocation.Z = GetActorLocation().Z;
+        BehindLocation = GetWallSafeLocation(Target->GetActorLocation(), BehindLocation);
         SetActorLocation(BehindLocation);
 }
 void AKaliaCharacter::OnKilledTarget(AUnshackledCharacterBase* Target)
@@ -455,6 +456,7 @@ void AKaliaCharacter::BlinkToRandomTarget()
         FromTarget.Normalize();
         FVector BlinkLocation = ChosenTarget->GetActorLocation() + (FromTarget * UltimateBlinkOffset);
         BlinkLocation.Z = GetActorLocation().Z;
+        BlinkLocation = GetWallSafeLocation(ChosenTarget->GetActorLocation(), BlinkLocation);
         DrawDebugLine(GetWorld(), GetActorLocation(), BlinkLocation, FColor::Purple, false, 0.4f, 0, 3.0f);
         SetActorLocation(BlinkLocation);
         ApplyBlinkEffects(ChosenTarget);
@@ -589,6 +591,12 @@ void AKaliaCharacter::TickGroundedOut(float DeltaTime)
                 GroundedState = EKaliaGroundedState::Back;
                 return;
         }
+        if (HasWallBetween(GetActorLocation(), GroundedTarget->GetActorLocation()))
+        {
+                GroundedTarget = nullptr;
+                GroundedState = EKaliaGroundedState::Back;
+                return;
+        }
         bool bArrived = MoveTowardPoint(GroundedTarget->GetActorLocation(), GroundedStopDistance, DeltaTime);
         if (bArrived)
         {
@@ -600,6 +608,12 @@ void AKaliaCharacter::TickGroundedOut(float DeltaTime)
 }
 void AKaliaCharacter::TickGroundedBack(float DeltaTime)
 {
+        if (HasWallBetween(GetActorLocation(), GroundedHome))
+        {
+                GroundedState = EKaliaGroundedState::Idle;
+                GroundedWaitLeft = GroundedInterval;
+                return;
+        }
         bool bArrived = MoveTowardPoint(GroundedHome, 10.0f, DeltaTime);
         if (bArrived)
         {
@@ -644,6 +658,6 @@ bool AKaliaCharacter::MoveTowardPoint(FVector Destination, float StopDistance, f
                 StepLength = Distance;
         }
         FVector StepDirection = ToDestination / Distance;
-        SetActorLocation(GetActorLocation() + (StepDirection * StepLength));
+        MoveWithoutPassingWalls(GetActorLocation() + (StepDirection * StepLength));
         return false;
 }

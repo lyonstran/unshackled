@@ -148,13 +148,15 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
 	TArray<FBattleBossSlot> BossSlots;
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
-	float PartySpacing = 160.0f;
+	FVector PartyStepOffset = FVector(-140.0f, -40.0f, 0.0f);
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
-	FVector BossOffset = FVector(700.0f, 0.0f, 0.0f);
+	FVector BossOffset = FVector(-210.0f, 710.0f, 0.0f);
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
-	FVector SummonFirstOffset = FVector(-150.0f, -250.0f, 0.0f);
+	FVector SummonFirstOffset = FVector(210.0f, 230.0f, 0.0f);
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
-	FVector SummonStepOffset = FVector(0.0f, 170.0f, 0.0f);
+	FVector SummonStepOffset = FVector(-140.0f, 0.0f, 0.0f);
+	UPROPERTY(EditAnywhere, Category = "Battle Setup")
+	FVector BattleCameraOffset = FVector(-210.0f, 380.0f, 0.0f);
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
 	int32 MaxSummonSlots = 6;
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")

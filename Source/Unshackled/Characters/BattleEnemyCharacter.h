@@ -35,6 +35,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Battle Enemy")
 	float BlockMultiplier = 0.5f;
 protected:
+	virtual void BeginPlay() override;
 	virtual float ScoreMove(ATurnBattleManager* Manager, FName MoveId, const FBossMoveRow* Move);
 	virtual int32 PickMoveTarget(ATurnBattleManager* Manager, FName MoveId, const FBossMoveRow* Move);
 	virtual void PerformMove(ATurnBattleManager* Manager, FName MoveId, const FBossMoveRow* Move, int32 TargetIndex);
