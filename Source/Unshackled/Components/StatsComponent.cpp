@@ -55,6 +55,34 @@ int32 UStatsComponent::FindModifierIndex(FName SourceId, ECharacterStat Stat, EM
         }
         return -1;
 }
+int32 UStatsComponent::GetModifierCount() const
+{
+        return Modifiers.Num();
+}
+FStatModifier UStatsComponent::GetModifierAt(int32 Index) const
+{
+        if (Index < 0)
+        {
+                return FStatModifier();
+        }
+        if (Index >= Modifiers.Num())
+        {
+                return FStatModifier();
+        }
+        return Modifiers[Index];
+}
+bool UStatsComponent::IsModifierHarmful(int32 Index) const
+{
+        if (Index < 0)
+        {
+                return false;
+        }
+        if (Index >= Modifiers.Num())
+        {
+                return false;
+        }
+        return IsHarmful(Modifiers[Index]);
+}
 bool UStatsComponent::IsHarmful(FStatModifier Modifier) const
 {
         if (Modifier.Flag != EStatusFlag::None)

@@ -1,8 +1,10 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "UI/UnshackledHUD.h"
+#include "Stats/StatTypes.h"
 #include "BattleHUD.generated.h"
 class ATurnBattleManager;
+class AUnshackledCharacterBase;
 UCLASS()
 class UNSHACKLED_API ABattleHUD : public AUnshackledHUD
 {
@@ -10,21 +12,39 @@ class UNSHACKLED_API ABattleHUD : public AUnshackledHUD
 public:
 	virtual void DrawExtraHUD() override;
 	UPROPERTY(EditAnywhere, Category = "Battle Cards")
-	float BattleCardWidth = 120.0f;
+	float BattleCardWidth = 112.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Cards")
-	float BattleCardHeight = 120.0f;
+	float BattleCardHeight = 150.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Cards")
-	float BattleCardGap = 10.0f;
+	float BattleCardGap = 16.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Cards")
-	float BattleCardBorder = 3.0f;
+	float BattleCardsLeft = 24.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Cards")
-	float BattleBottomMargin = 30.0f;
+	float BattleBottomMargin = 16.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Actions")
-	float ActionPanelWidth = 230.0f;
+	float CommandPanelWidth = 150.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Actions")
-	float ActionRowHeight = 24.0f;
+	float SubmenuWidth = 290.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Actions")
-	float ActionPanelGap = 10.0f;
+	float ActionRowHeight = 26.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Actions")
+	int32 SubmenuVisibleRows = 9;
+	UPROPERTY(EditAnywhere, Category = "Battle Actions")
+	float DetailPanelWidth = 300.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	float MemberBarWidth = 96.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	float SummonBarWidth = 120.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	float BossBarWidth = 280.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	float BossBarHeight = 16.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	float StatusBoxSize = 22.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	float OverlayMinHeadOffset = 90.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	float TooltipWidth = 320.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Telegraphs")
 	float TelegraphWidth = 220.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Telegraphs")
@@ -37,44 +57,53 @@ public:
 	float TelegraphTopMargin = 120.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Debug")
 	bool bShowIncomingAttacks = true;
-	UPROPERTY(EditAnywhere, Category = "Battle Retribution")
-	float BattleRetributionLeft = 24.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Retribution")
-	float BattleRetributionTop = 40.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Retribution")
-	float BattleRetributionBoxWidth = 92.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Retribution")
-	float BattleRetributionBoxHeight = 24.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Retribution")
-	float BattleRetributionBoxGap = 6.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Boss")
-	float BossBarWidth = 400.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Boss")
-	float BossBarHeight = 14.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Boss")
 	float BossTopMargin = 14.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Summons")
-	float SummonCardWidth = 150.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Summons")
-	float SummonCardHeight = 40.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Summons")
-	float SummonCardGap = 10.0f;
-	UPROPERTY(EditAnywhere, Category = "Battle Summons")
-	float SummonRowOffset = 96.0f;
 protected:
+	virtual bool ShouldDrawWorldBars(AUnshackledCharacterBase* Character) override;
 	ATurnBattleManager* FindManager() const;
-	void DrawBossPanel(ATurnBattleManager* Manager);
+	void ReadMouse();
+	void OfferTooltip(float Left, float Top, float Width, float Height, FString Title, FString Body);
+	void DrawTooltip();
 	void DrawPhaseLabel(ATurnBattleManager* Manager);
-	void DrawSummonCards(ATurnBattleManager* Manager);
-	void DrawSummonCard(ATurnBattleManager* Manager, int32 EnemyIndex, float Left, float Top);
-	FLinearColor GetEnemyBorderColor(ATurnBattleManager* Manager, int32 EnemyIndex, FLinearColor NormalColor);
+	void DrawHintText(ATurnBattleManager* Manager);
 	void DrawTelegraphList(ATurnBattleManager* Manager);
+	FVector2D GetHeadScreenPoint(AUnshackledCharacterBase* Character);
+	void DrawMemberOverlay(ATurnBattleManager* Manager, int32 MemberIndex);
+	void DrawEnemyOverlay(ATurnBattleManager* Manager, int32 EnemyIndex);
+	FLinearColor GetEnemyTargetColor(ATurnBattleManager* Manager, int32 EnemyIndex);
+	bool IsAllyTargeted(ATurnBattleManager* Manager, int32 MemberIndex);
+	void GatherStatusBoxes(ATurnBattleManager* Manager, AUnshackledCharacterBase* Character, int32 MemberIndex, int32 EnemyIndex);
+	void GatherModifierBoxes(ATurnBattleManager* Manager, AUnshackledCharacterBase* Character);
+	void AddStatusBox(FString Label, FString Title, FString Body, bool bHarmful);
+	float DrawStatusBoxRow(float CenterX, float Bottom);
+	FString GetSourceDisplayName(ATurnBattleManager* Manager, FName SourceId);
+	FString MakeShortLabel(FString Name);
+	bool ShouldShowModifier(FStatModifier Modifier);
+	FString DescribeModifier(FStatModifier Modifier);
+	FString GetStatName(ECharacterStat Stat);
+	FString FormatSigned(float Value, bool bPercent);
 	void DrawPartyCards(ATurnBattleManager* Manager);
 	void DrawPartyCard(ATurnBattleManager* Manager, int32 MemberIndex, float Left, float Top);
-	void DrawActionList(ATurnBattleManager* Manager, float CardLeft, float CardTop);
-	void DrawItemList(ATurnBattleManager* Manager, float CardLeft, float CardTop);
-	bool IsShowingItems(ATurnBattleManager* Manager) const;
-	void DrawHintText(ATurnBattleManager* Manager);
-	void DrawRetributionOrder(ATurnBattleManager* Manager);
-	void DrawCenteredText(FString Text, FLinearColor Color, float CenterX, float Top, float Scale);
+	bool IsMenuOpenFor(ATurnBattleManager* Manager, int32 MemberIndex);
+	void DrawCommandBubble(ATurnBattleManager* Manager, float CardLeft, float CardTop);
+	void DrawMoveSubmenu(ATurnBattleManager* Manager, float Left, float Bottom);
+	void DrawItemSubmenu(ATurnBattleManager* Manager, float Left, float Bottom);
+	void DrawSubmenuRow(FString Label, float Left, float Top, float Width, bool bSelected, bool bUsable);
+	void DrawDetailPanel(FString Title, FString Body, float Left, float Bottom);
+	FString GetMoveTooltipText(ATurnBattleManager* Manager, FName EntryName);
+	FString GetCommandTooltipText(ATurnBattleManager* Manager, int32 CommandIndex);
+	FString GetItemTooltipText(FName ItemId);
+	void DrawBattleRetribution(ATurnBattleManager* Manager);
+private:
+	float MouseX = -1.0f;
+	float MouseY = -1.0f;
+	bool bMouseValid = false;
+	bool bHasTooltip = false;
+	FString TooltipTitle;
+	FString TooltipBody;
+	TArray<FString> BoxLabels;
+	TArray<FString> BoxTitles;
+	TArray<FString> BoxBodies;
+	TArray<bool> BoxHarmful;
 };

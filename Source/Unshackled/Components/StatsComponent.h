@@ -42,6 +42,9 @@ public:
         void CountDownTurns();
         int32 GetStacks(FName SourceId, ECharacterStat Stat, EModifierKind Kind) const;
         int32 CountBeneficialModifiers() const;
+        int32 GetModifierCount() const;
+        FStatModifier GetModifierAt(int32 Index) const;
+        bool IsModifierHarmful(int32 Index) const;
         virtual void TickComponent(float DeltaTime, ELevelTick TickType,
                 FActorComponentTickFunction* ThisTickFunction) override;
 protected:

@@ -192,7 +192,8 @@ protected:
         void DrawScreenHint(FString Hint, FString Status);
         FString GetMemberStatusText(class APartyMemberCharacter* Member);
         FLinearColor GetMemberStatusColor(class APartyMemberCharacter* Member);
-        bool ShouldDrawWorldBars(class AUnshackledCharacterBase* Character);
+        virtual bool ShouldDrawWorldBars(class AUnshackledCharacterBase* Character);
+        void DrawOrderChain(TArray<class APartyMemberCharacter*> Members, int32 Progress, bool bFailed, bool bDone, FString Label);
         void DrawOverworldPanels();
         void DrawWavePanel();
         void DrawPartyPanel(class AUnshackledPlayerController* MyController);

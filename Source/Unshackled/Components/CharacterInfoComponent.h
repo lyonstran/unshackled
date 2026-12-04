@@ -35,6 +35,7 @@ public:
 	bool IsEntryTurnBased(int32 Index) const;
 	FString GetSelectedText() const;
 	FString GetSelectedCostText() const;
+	FString FindBattleMoveText(FName MoveId);
 private:
 	bool bOpen = false;
 	bool bNavigateLatched = false;

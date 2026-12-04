@@ -399,7 +399,16 @@ void AUnshackledHUD::DrawRetributionBar(AUnshackledPlayerController* MyControlle
         {
                 return;
         }
-        int32 StepCount = Retribution->GetSequenceLength();
+        TArray<APartyMemberCharacter*> Members;
+        for (int32 i = 0; i < Retribution->GetSequenceLength(); i++)
+        {
+                Members.Add(Retribution->GetSequenceMember(i));
+        }
+        DrawOrderChain(Members, Retribution->GetProgress(), false, false, TEXT("Retribution order"));
+}
+void AUnshackledHUD::DrawOrderChain(TArray<APartyMemberCharacter*> Members, int32 Progress, bool bFailed, bool bDone, FString Label)
+{
+        int32 StepCount = Members.Num();
         if (StepCount <= 0)
         {
                 return;
@@ -408,9 +417,17 @@ void AUnshackledHUD::DrawRetributionBar(AUnshackledPlayerController* MyControlle
         float TotalWidth = (StepCount * Size) + ((StepCount - 1) * RetributionLinkLength);
         float StartLeft = Canvas->SizeX - RetributionRightMargin - TotalWidth;
         float Top = Canvas->SizeY - RetributionBottomMargin - Size;
-        DrawShadowedText(TEXT("Retribution order"), FLinearColor::White, StartLeft, Top - 26.0f, 0.9f);
-        int32 Progress = Retribution->GetProgress();
         FLinearColor DoneColor = FLinearColor(0.2f, 0.75f, 0.3f, 1.0f);
+        FLinearColor LabelColor = FLinearColor::White;
+        if (bFailed)
+        {
+                LabelColor = FLinearColor(1.0f, 0.6f, 0.2f, 1.0f);
+        }
+        if (bDone)
+        {
+                LabelColor = FLinearColor(0.4f, 1.0f, 0.5f, 1.0f);
+        }
+        DrawShadowedText(Label, LabelColor, StartLeft, Top - 26.0f, 0.9f);
         for (int32 i = 0; i < StepCount; i++)
         {
                 float StepLeft = StartLeft + (i * (Size + RetributionLinkLength));
@@ -421,11 +438,19 @@ void AUnshackledHUD::DrawRetributionBar(AUnshackledPlayerController* MyControlle
                         {
                                 LinkColor = DoneColor;
                         }
+                        if (bDone)
+                        {
+                                LinkColor = DoneColor;
+                        }
+                        if (bFailed)
+                        {
+                                LinkColor = UiDownColor;
+                        }
                         float LinkY = Top + (Size / 2.0f);
                         DrawRect(FLinearColor::White, StepLeft - RetributionLinkLength, LinkY - 3.0f, RetributionLinkLength, 6.0f);
                         DrawRect(LinkColor, StepLeft - RetributionLinkLength, LinkY - 2.0f, RetributionLinkLength, 4.0f);
                 }
-                APartyMemberCharacter* Member = Retribution->GetSequenceMember(i);
+                APartyMemberCharacter* Member = Members[i];
                 if (Member != nullptr)
                 {
                         FLinearColor BorderColor = UiBorderColor;
@@ -436,6 +461,14 @@ void AUnshackledHUD::DrawRetributionBar(AUnshackledPlayerController* MyControlle
                         if (i == Progress)
                         {
                                 BorderColor = UiHighlightColor;
+                        }
+                        if (bDone)
+                        {
+                                BorderColor = DoneColor;
+                        }
+                        if (bFailed)
+                        {
+                                BorderColor = UiDownColor;
                         }
                         DrawPortraitBox(Member->Portrait, StepLeft, Top, Size, BorderColor);
                         if (Member->Portrait == nullptr)

@@ -6,7 +6,7 @@
 #include "EngineUtils.h"
 ABattleController::ABattleController()
 {
-	bShowMouseCursor = false;
+	bShowMouseCursor = true;
 	GameMenu = CreateDefaultSubobject<UGameMenuComponent>(TEXT("GameMenu"));
 	Dialogue = CreateDefaultSubobject<UDialogueComponent>(TEXT("Dialogue"));
 	CharacterInfo = CreateDefaultSubobject<UCharacterInfoComponent>(TEXT("CharacterInfo"));

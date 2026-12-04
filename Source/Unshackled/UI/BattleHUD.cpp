@@ -1,14 +1,27 @@
 #include "UI/BattleHUD.h"
 #include "Battle/TurnBattleManager.h"
+#include "Battle/BattleMoveRow.h"
+#include "Battle/BossMoveRow.h"
+#include "Characters/UnshackledCharacterBase.h"
 #include "Characters/PartyMemberCharacter.h"
+#include "Characters/BattleEnemyCharacter.h"
 #include "Characters/BossCharacter.h"
 #include "Components/HealthComponent.h"
 #include "Components/StatsComponent.h"
+#include "Components/CharacterInfoComponent.h"
+#include "Game/UnshackledGameInstance.h"
+#include "Items/ItemRows.h"
+#include "PaperFlipbookComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 void ABattleHUD::DrawExtraHUD()
 {
+	ReadMouse();
+	bHasTooltip = false;
 	ATurnBattleManager* Manager = FindManager();
 	if (Manager == nullptr)
 	{
@@ -18,16 +31,23 @@ void ABattleHUD::DrawExtraHUD()
 	{
 		return;
 	}
-	DrawBossPanel(Manager);
-	DrawSummonCards(Manager);
+	for (int32 i = 0; i < Manager->GetPartyCount(); i++)
+	{
+		DrawMemberOverlay(Manager, i);
+	}
+	for (int32 i = 0; i < Manager->GetEnemyCount(); i++)
+	{
+		DrawEnemyOverlay(Manager, i);
+	}
 	DrawPhaseLabel(Manager);
 	if (bShowIncomingAttacks)
 	{
 		DrawTelegraphList(Manager);
 	}
 	DrawPartyCards(Manager);
-	DrawRetributionOrder(Manager);
+	DrawBattleRetribution(Manager);
 	DrawHintText(Manager);
+	DrawTooltip();
 }
 ATurnBattleManager* ABattleHUD::FindManager() const
 {
@@ -38,66 +58,223 @@ ATurnBattleManager* ABattleHUD::FindManager() const
 	}
 	return nullptr;
 }
-void ABattleHUD::DrawCenteredText(FString Text, FLinearColor Color, float CenterX, float Top, float Scale)
+bool ABattleHUD::ShouldDrawWorldBars(AUnshackledCharacterBase* Character)
 {
-	float TextWidth = 0.0f;
-	float TextHeight = 0.0f;
-	GetTextSize(Text, TextWidth, TextHeight, nullptr, Scale);
-	DrawText(Text, Color, CenterX - (TextWidth / 2.0f), Top, nullptr, Scale);
+	return false;
 }
-void ABattleHUD::DrawBossPanel(ATurnBattleManager* Manager)
+void ABattleHUD::ReadMouse()
 {
-	ABossCharacter* Boss = Manager->GetBoss();
-	if (Boss == nullptr)
+	bMouseValid = false;
+	APlayerController* OwningController = GetOwningPlayerController();
+	if (OwningController == nullptr)
 	{
 		return;
 	}
-	float CenterX = Canvas->SizeX / 2.0f;
-	DrawCenteredText(Boss->DisplayName, FLinearColor::White, CenterX, BossTopMargin, 1.2f);
-	float BarLeft = CenterX - (BossBarWidth / 2.0f);
-	float BarTop = BossTopMargin + 22.0f;
-	float MaxHealth = Boss->Health->MaxHealth;
-	float HealthFraction = 0.0f;
-	if (MaxHealth > 0.0f)
+	float NewX = 0.0f;
+	float NewY = 0.0f;
+	if (OwningController->GetMousePosition(NewX, NewY))
 	{
-		HealthFraction = Boss->Health->CurrentHealth / MaxHealth;
+		MouseX = NewX;
+		MouseY = NewY;
+		bMouseValid = true;
 	}
-	FLinearColor BorderColor = GetEnemyBorderColor(Manager, 0, FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
-	DrawRect(BorderColor, BarLeft - 3.0f, BarTop - 3.0f, BossBarWidth + 6.0f, BossBarHeight + 6.0f);
-	FLinearColor BackColor = FLinearColor(0.15f, 0.05f, 0.05f, 1.0f);
-	DrawRect(BackColor, BarLeft, BarTop, BossBarWidth, BossBarHeight);
-	FLinearColor FrontColor = FLinearColor(0.9f, 0.15f, 0.15f, 1.0f);
-	DrawRect(FrontColor, BarLeft, BarTop, BossBarWidth * HealthFraction, BossBarHeight);
-	FString HealthText = FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Boss->Health->CurrentHealth), FMath::CeilToInt(MaxHealth));
-	DrawCenteredText(HealthText, FLinearColor::White, CenterX, BarTop + BossBarHeight + 4.0f, 0.9f);
-	int32 BossDamage = FMath::RoundToInt(Boss->Stats->GetFinal(ECharacterStat::Damage));
-	int32 BossDefense = FMath::RoundToInt(Boss->Stats->GetFinal(ECharacterStat::Defense));
-	FString StatText = FString::Printf(TEXT("Damage %d   Defense %d"), BossDamage, BossDefense);
-	int32 Marks = Boss->Stats->GetStacks(FName("SiriusMarks"), ECharacterStat::Damage, EModifierKind::Percent);
-	if (Marks > 0)
-	{
-		StatText = StatText + FString::Printf(TEXT("   Marks %d"), Marks);
-	}
-	if (Boss->Health->Shield > 0.0f)
-	{
-		StatText = StatText + FString::Printf(TEXT("   Shield %d"), FMath::CeilToInt(Boss->Health->Shield));
-	}
-	FString StatusNote = Boss->GetStatusNote(Manager);
-	if (!StatusNote.IsEmpty())
-	{
-		StatText = StatText + TEXT("   ") + StatusNote;
-	}
-	DrawCenteredText(StatText, FLinearColor(0.75f, 0.75f, 0.75f, 1.0f), CenterX, BarTop + BossBarHeight + 22.0f, 0.8f);
 }
-FLinearColor ABattleHUD::GetEnemyBorderColor(ATurnBattleManager* Manager, int32 EnemyIndex, FLinearColor NormalColor)
+void ABattleHUD::OfferTooltip(float Left, float Top, float Width, float Height, FString Title, FString Body)
+{
+	if (!bMouseValid)
+	{
+		return;
+	}
+	if (MouseX < Left)
+	{
+		return;
+	}
+	if (MouseX > Left + Width)
+	{
+		return;
+	}
+	if (MouseY < Top)
+	{
+		return;
+	}
+	if (MouseY > Top + Height)
+	{
+		return;
+	}
+	bHasTooltip = true;
+	TooltipTitle = Title;
+	TooltipBody = Body;
+}
+void ABattleHUD::DrawTooltip()
+{
+	if (!bHasTooltip)
+	{
+		return;
+	}
+	if (UGameplayStatics::IsGamePaused(this))
+	{
+		return;
+	}
+	float TextWidth = TooltipWidth - 24.0f;
+	TArray<FString> Lines = WrapParagraphs(TooltipBody, TextWidth, 0.9f);
+	float TitleHeight = GetLineHeight(1.05f);
+	float LineHeight = GetLineHeight(0.9f);
+	float Height = 10.0f + TitleHeight + 4.0f + (Lines.Num() * LineHeight) + 8.0f;
+	float Left = MouseX + 18.0f;
+	float Top = MouseY + 18.0f;
+	if (Left + TooltipWidth > Canvas->SizeX - 8.0f)
+	{
+		Left = MouseX - TooltipWidth - 12.0f;
+	}
+	if (Top + Height > Canvas->SizeY - 8.0f)
+	{
+		Top = Canvas->SizeY - 8.0f - Height;
+	}
+	if (Top < 8.0f)
+	{
+		Top = 8.0f;
+	}
+	DrawBox(UiHighlightColor, UiPanelColor, Left, Top, TooltipWidth, Height);
+	DrawPanelText(TooltipTitle, UiTextColor, Left + 12.0f, Top + 8.0f, 1.05f);
+	float LineTop = Top + 10.0f + TitleHeight + 4.0f;
+	for (int32 i = 0; i < Lines.Num(); i++)
+	{
+		DrawPanelText(Lines[i], UiTextColor, Left + 12.0f, LineTop, 0.9f);
+		LineTop = LineTop + LineHeight;
+	}
+}
+void ABattleHUD::DrawPhaseLabel(ATurnBattleManager* Manager)
+{
+	EBattleState State = Manager->GetState();
+	if (State == EBattleState::Won)
+	{
+		return;
+	}
+	if (State == EBattleState::Lost)
+	{
+		return;
+	}
+	FString Label = FString::Printf(TEXT("Round %d  -  Your turn"), Manager->GetRound());
+	if (State == EBattleState::BossPhase)
+	{
+		Label = FString::Printf(TEXT("Round %d  -  Enemy turn"), Manager->GetRound());
+	}
+	float TextWidth = 0.0f;
+	float TextHeight = 0.0f;
+	GetTextSize(Label, TextWidth, TextHeight, nullptr, 1.1f);
+	float PanelWidth = TextWidth + 32.0f;
+	float Left = (Canvas->SizeX - PanelWidth) / 2.0f;
+	DrawPanel(Left, BossTopMargin, PanelWidth, TextHeight + 10.0f);
+	DrawPanelTextCentered(Label, UiTextColor, Canvas->SizeX / 2.0f, BossTopMargin + 5.0f, 1.1f);
+}
+void ABattleHUD::DrawHintText(ATurnBattleManager* Manager)
 {
 	if (Manager->GetState() != EBattleState::PlayerPhase)
 	{
-		return NormalColor;
+		return;
+	}
+	EBattleMenuStage Stage = Manager->GetMenuStage();
+	FString Hint = TEXT("Left / Right: choose member     Space: select     R: character info     Mouse: hover for details");
+	if (Stage == EBattleMenuStage::PickCommand)
+	{
+		Hint = TEXT("Up / Down: choose     Space: confirm     Esc: back     R: character info");
+	}
+	if (Stage == EBattleMenuStage::PickAction)
+	{
+		Hint = TEXT("Up / Down: choose move     Space: confirm     Esc: back     Hover a move for full details");
+	}
+	if (Stage == EBattleMenuStage::PickItem)
+	{
+		Hint = TEXT("Up / Down: choose item     Space: confirm     Esc: back");
+	}
+	if (Stage == EBattleMenuStage::PickTarget)
+	{
+		Hint = TEXT("Left / Right: choose ally     Space: confirm     Esc: back");
+		if (Manager->IsPickingItemTarget())
+		{
+			Hint = TEXT("Left / Right: choose who gets the item     Space: use     Esc: back");
+		}
+	}
+	if (Stage == EBattleMenuStage::PickEnemy)
+	{
+		Hint = TEXT("Left / Right: choose enemy     Space: confirm     Esc: back");
+		if (Manager->GetFirstEnemyPick() >= 0)
+		{
+			Hint = TEXT("Left / Right: choose the second target     Space: confirm     Esc: back");
+		}
+	}
+	float TextWidth = 0.0f;
+	float TextHeight = 0.0f;
+	GetTextSize(Hint, TextWidth, TextHeight, nullptr, 0.85f);
+	DrawShadowedText(Hint, FLinearColor(0.9f, 0.9f, 0.9f, 1.0f), (Canvas->SizeX - TextWidth) / 2.0f, BossTopMargin + 42.0f, 0.85f);
+}
+void ABattleHUD::DrawTelegraphList(ATurnBattleManager* Manager)
+{
+	int32 Count = Manager->GetPendingCount();
+	if (Count == 0)
+	{
+		return;
+	}
+	float Left = Canvas->SizeX - TelegraphWidth - TelegraphRightMargin;
+	float Top = TelegraphTopMargin;
+	DrawShadowedText(TEXT("Incoming attacks (debug)"), FLinearColor::White, Left, Top - 24.0f, 0.9f);
+	for (int32 i = 0; i < Count; i++)
+	{
+		int32 ActionsLeft = Manager->GetPendingActionsLeft(i);
+		FLinearColor BorderColor = UiHighlightColor;
+		if (ActionsLeft <= 1)
+		{
+			BorderColor = UiDownColor;
+		}
+		DrawBox(BorderColor, UiPanelColor, Left, Top, TelegraphWidth, TelegraphHeight);
+		DrawPanelText(Manager->GetPendingName(i), UiTextColor, Left + 8.0f, Top + 4.0f, 0.95f);
+		FString TimingText = FString::Printf(TEXT("Lands in %d actions"), ActionsLeft);
+		if (ActionsLeft == 1)
+		{
+			TimingText = TEXT("Lands next action!");
+		}
+		DrawPanelText(TimingText, UiTextColor, Left + 8.0f, Top + 22.0f, 0.8f);
+		Top = Top + TelegraphHeight + TelegraphGap + 6.0f;
+	}
+}
+FVector2D ABattleHUD::GetHeadScreenPoint(AUnshackledCharacterBase* Character)
+{
+	FVector Location = Character->GetActorLocation();
+	float TopX = Location.X + OverlayMinHeadOffset;
+	UPaperFlipbookComponent* SpriteComponent = Character->GetSprite();
+	if (SpriteComponent != nullptr)
+	{
+		if (SpriteComponent->GetFlipbook() != nullptr)
+		{
+			FBox SpriteBox = SpriteComponent->Bounds.GetBox();
+			TopX = SpriteBox.Max.X + 8.0f;
+		}
+	}
+	FVector ScreenPoint = Project(FVector(TopX, Location.Y, Location.Z));
+	return FVector2D(ScreenPoint.X, ScreenPoint.Y);
+}
+bool ABattleHUD::IsAllyTargeted(ATurnBattleManager* Manager, int32 MemberIndex)
+{
+	if (Manager->GetState() != EBattleState::PlayerPhase)
+	{
+		return false;
+	}
+	if (Manager->GetMenuStage() != EBattleMenuStage::PickTarget)
+	{
+		return false;
+	}
+	return MemberIndex == Manager->GetMenuTargetIndex();
+}
+FLinearColor ABattleHUD::GetEnemyTargetColor(ATurnBattleManager* Manager, int32 EnemyIndex)
+{
+	FLinearColor NoColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+	if (Manager->GetState() != EBattleState::PlayerPhase)
+	{
+		return NoColor;
 	}
 	if (Manager->GetMenuStage() != EBattleMenuStage::PickEnemy)
 	{
-		return NormalColor;
+		return NoColor;
 	}
 	if (EnemyIndex == Manager->GetMenuEnemyIndex())
 	{
@@ -105,115 +282,453 @@ FLinearColor ABattleHUD::GetEnemyBorderColor(ATurnBattleManager* Manager, int32 
 	}
 	if (EnemyIndex == Manager->GetFirstEnemyPick())
 	{
-		return FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
+		return UiHighlightColor;
 	}
-	return NormalColor;
+	return NoColor;
 }
-void ABattleHUD::DrawSummonCards(ATurnBattleManager* Manager)
+void ABattleHUD::DrawMemberOverlay(ATurnBattleManager* Manager, int32 MemberIndex)
 {
-	int32 LivingCount = Manager->CountLivingSummons();
-	if (LivingCount == 0)
+	APartyMemberCharacter* Member = Manager->GetPartyMember(MemberIndex);
+	if (Member == nullptr)
 	{
 		return;
 	}
-	float TotalWidth = (LivingCount * SummonCardWidth) + ((LivingCount - 1) * SummonCardGap);
-	float Left = (Canvas->SizeX - TotalWidth) / 2.0f;
-	float Top = BossTopMargin + 22.0f + BossBarHeight + SummonRowOffset;
-	for (int32 i = 0; i < Manager->GetEnemyCount(); i++)
+	if (Member->IsHidden())
 	{
-		AUnshackledCharacterBase* Enemy = Manager->GetEnemy(i);
-		if (Enemy != nullptr)
-		{
-			if (Enemy != Manager->GetBoss())
-			{
-				if (Manager->IsEnemyAlive(i))
-				{
-					DrawSummonCard(Manager, i, Left, Top);
-					Left = Left + SummonCardWidth + SummonCardGap;
-				}
-			}
-		}
+		return;
 	}
+	FVector2D Head = GetHeadScreenPoint(Member);
+	float Bottom = Head.Y - 4.0f;
+	if (!Member->Health->IsDead())
+	{
+		GatherStatusBoxes(Manager, Member, MemberIndex, -1);
+		Bottom = DrawStatusBoxRow(Head.X, Bottom) - 6.0f;
+	}
+	float BarLeft = Head.X - (MemberBarWidth / 2.0f);
+	float ManaTop = Bottom - 7.0f;
+	float HealthTop = ManaTop - 6.0f - 11.0f;
+	if (IsAllyTargeted(Manager, MemberIndex))
+	{
+		FLinearColor TargetColor = FLinearColor(0.3f, 0.9f, 1.0f, 1.0f);
+		DrawRect(TargetColor, BarLeft - 6.0f, HealthTop - 6.0f, MemberBarWidth + 12.0f, (ManaTop + 7.0f - HealthTop) + 12.0f);
+	}
+	float MaxMana = Member->Stats->GetFinal(ECharacterStat::MaxMana);
+	DrawResourceBar(BarLeft, HealthTop, MemberBarWidth, 11.0f, Member->Health->CurrentHealth, Member->Health->MaxHealth, UiHealthColor, false);
+	DrawResourceBar(BarLeft, ManaTop, MemberBarWidth, 7.0f, Member->Stats->CurrentMana, MaxMana, UiManaColor, false);
+	FString BarText = FString::Printf(TEXT("HP %d / %d|MP %d / %d"), FMath::CeilToInt(Member->Health->CurrentHealth), FMath::CeilToInt(Member->Health->MaxHealth), FMath::FloorToInt(Member->Stats->CurrentMana), FMath::CeilToInt(MaxMana));
+	OfferTooltip(BarLeft, HealthTop, MemberBarWidth, (ManaTop + 7.0f) - HealthTop, Member->DisplayName, BarText);
 }
-void ABattleHUD::DrawSummonCard(ATurnBattleManager* Manager, int32 EnemyIndex, float Left, float Top)
+void ABattleHUD::DrawEnemyOverlay(ATurnBattleManager* Manager, int32 EnemyIndex)
 {
 	AUnshackledCharacterBase* Enemy = Manager->GetEnemy(EnemyIndex);
 	if (Enemy == nullptr)
 	{
 		return;
 	}
-	FLinearColor BorderColor = GetEnemyBorderColor(Manager, EnemyIndex, FLinearColor(0.2f, 0.2f, 0.2f, 0.9f));
-	DrawRect(BorderColor, Left - 3.0f, Top - 3.0f, SummonCardWidth + 6.0f, SummonCardHeight + 6.0f);
-	FLinearColor BackColor = FLinearColor(0.12f, 0.05f, 0.05f, 0.95f);
-	DrawRect(BackColor, Left, Top, SummonCardWidth, SummonCardHeight);
-	DrawText(Manager->GetEnemyName(EnemyIndex), FLinearColor::White, Left + 6.0f, Top + 3.0f, nullptr, 0.85f);
-	float MaxHealth = Enemy->Health->MaxHealth;
-	float HealthFraction = 0.0f;
-	if (MaxHealth > 0.0f)
-	{
-		HealthFraction = Enemy->Health->CurrentHealth / MaxHealth;
-	}
-	float BarWidthInCard = SummonCardWidth - 12.0f;
-	FLinearColor BarBack = FLinearColor(0.05f, 0.05f, 0.05f, 0.9f);
-	FLinearColor BarFront = FLinearColor(0.9f, 0.15f, 0.15f, 1.0f);
-	DrawRect(BarBack, Left + 6.0f, Top + 20.0f, BarWidthInCard, 6.0f);
-	DrawRect(BarFront, Left + 6.0f, Top + 20.0f, BarWidthInCard * HealthFraction, 6.0f);
-	FString HealthText = FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Enemy->Health->CurrentHealth), FMath::CeilToInt(MaxHealth));
-	int32 Marks = Enemy->Stats->GetStacks(FName("SiriusMarks"), ECharacterStat::Damage, EModifierKind::Percent);
-	if (Marks > 0)
-	{
-		HealthText = HealthText + FString::Printf(TEXT("   Marks %d"), Marks);
-	}
-	DrawText(HealthText, FLinearColor(0.85f, 0.85f, 0.85f, 1.0f), Left + 6.0f, Top + 27.0f, nullptr, 0.65f);
-}
-void ABattleHUD::DrawPhaseLabel(ATurnBattleManager* Manager)
-{
-	EBattleState State = Manager->GetState();
-	if (State == EBattleState::Won || State == EBattleState::Lost)
+	if (Enemy->IsHidden())
 	{
 		return;
 	}
-	FString Label = FString::Printf(TEXT("Round %d  -  Your turn"), Manager->GetRound());
-	FLinearColor Color = FLinearColor(0.4f, 0.9f, 1.0f, 1.0f);
-	if (State == EBattleState::BossPhase)
+	bool bIsBoss = false;
+	if (Enemy == Manager->GetBoss())
 	{
-		Label = FString::Printf(TEXT("Round %d  -  Boss turn"), Manager->GetRound());
-		Color = FLinearColor(1.0f, 0.6f, 0.2f, 1.0f);
+		bIsBoss = true;
 	}
-	float LabelTop = BossTopMargin + 22.0f + BossBarHeight + 42.0f;
-	DrawCenteredText(Label, Color, Canvas->SizeX / 2.0f, LabelTop, 1.1f);
+	if (!bIsBoss)
+	{
+		if (!Manager->IsEnemyAlive(EnemyIndex))
+		{
+			return;
+		}
+	}
+	float OverlayBarWidth = SummonBarWidth;
+	float OverlayBarHeight = 10.0f;
+	float NameScale = 0.85f;
+	if (bIsBoss)
+	{
+		OverlayBarWidth = BossBarWidth;
+		OverlayBarHeight = BossBarHeight;
+		NameScale = 1.3f;
+	}
+	FVector2D Head = GetHeadScreenPoint(Enemy);
+	GatherStatusBoxes(Manager, Enemy, -1, EnemyIndex);
+	float Bottom = DrawStatusBoxRow(Head.X, Head.Y - 4.0f) - 6.0f;
+	float BarLeft = Head.X - (OverlayBarWidth / 2.0f);
+	float BarTop = Bottom - OverlayBarHeight;
+	FLinearColor TargetColor = GetEnemyTargetColor(Manager, EnemyIndex);
+	if (TargetColor.A > 0.0f)
+	{
+		DrawRect(TargetColor, BarLeft - 6.0f, BarTop - 6.0f, OverlayBarWidth + 12.0f, OverlayBarHeight + 12.0f);
+	}
+	FLinearColor EnemyHealthColor = FLinearColor(0.82f, 0.2f, 0.2f, 1.0f);
+	DrawResourceBar(BarLeft, BarTop, OverlayBarWidth, OverlayBarHeight, Enemy->Health->CurrentHealth, Enemy->Health->MaxHealth, EnemyHealthColor, bIsBoss);
+	FString Name = Manager->GetEnemyName(EnemyIndex);
+	float NameWidth = 0.0f;
+	float NameHeight = 0.0f;
+	GetTextSize(Name, NameWidth, NameHeight, nullptr, NameScale);
+	float NameTop = BarTop - NameHeight - 4.0f;
+	DrawShadowedText(Name, FLinearColor::White, Head.X - (NameWidth / 2.0f), NameTop, NameScale);
+	int32 DamageNow = FMath::RoundToInt(Enemy->Stats->GetFinal(ECharacterStat::Damage));
+	int32 DefenseNow = FMath::RoundToInt(Enemy->Stats->GetFinal(ECharacterStat::Defense));
+	FString BarText = FString::Printf(TEXT("HP %d / %d|Damage %d   Defense %d"), FMath::CeilToInt(Enemy->Health->CurrentHealth), FMath::CeilToInt(Enemy->Health->MaxHealth), DamageNow, DefenseNow);
+	OfferTooltip(BarLeft, NameTop, OverlayBarWidth, (BarTop + OverlayBarHeight) - NameTop, Name, BarText);
 }
-void ABattleHUD::DrawTelegraphList(ATurnBattleManager* Manager)
+void ABattleHUD::AddStatusBox(FString Label, FString Title, FString Body, bool bHarmful)
 {
-	int32 Count = Manager->GetPendingCount();
-	float Left = Canvas->SizeX - TelegraphWidth - TelegraphRightMargin;
-	float Top = TelegraphTopMargin;
-	DrawText(TEXT("Incoming attacks (debug)"), FLinearColor::White, Left, Top - 22.0f, nullptr, 1.0f);
-	if (Count == 0)
+	BoxLabels.Add(Label);
+	BoxTitles.Add(Title);
+	BoxBodies.Add(Body);
+	BoxHarmful.Add(bHarmful);
+}
+void ABattleHUD::GatherStatusBoxes(ATurnBattleManager* Manager, AUnshackledCharacterBase* Character, int32 MemberIndex, int32 EnemyIndex)
+{
+	BoxLabels.Empty();
+	BoxTitles.Empty();
+	BoxBodies.Empty();
+	BoxHarmful.Empty();
+	GatherModifierBoxes(Manager, Character);
+	if (Character->Health->Shield > 0.0f)
 	{
-		DrawText(TEXT("None"), FLinearColor(0.6f, 0.6f, 0.6f, 1.0f), Left, Top, nullptr, 1.0f);
-		return;
+		int32 ShieldAmount = FMath::CeilToInt(Character->Health->Shield);
+		AddStatusBox(TEXT("Sh"), TEXT("Shield"), FString::Printf(TEXT("Absorbs the next %d damage before health is lost."), ShieldAmount), false);
 	}
+	if (MemberIndex >= 0)
+	{
+		if (Manager->IsMemberBlocking(MemberIndex))
+		{
+			AddStatusBox(TEXT("Bl"), TEXT("Blocking"), TEXT("Takes less damage until this member acts again."), false);
+		}
+		APartyMemberCharacter* Member = Cast<APartyMemberCharacter>(Character);
+		if (Member != nullptr)
+		{
+			FString CardNote = Member->GetBattleCardNote();
+			if (!CardNote.IsEmpty())
+			{
+				AddStatusBox(TEXT("i"), Member->DisplayName, CardNote, false);
+			}
+		}
+		FString EnemyNote = Manager->GetEnemyNotesForMember(MemberIndex);
+		if (!EnemyNote.IsEmpty())
+		{
+			AddStatusBox(TEXT("!"), TEXT("Enemy effects"), EnemyNote, true);
+		}
+	}
+	if (EnemyIndex >= 0)
+	{
+		ABattleEnemyCharacter* EnemyCharacter = Cast<ABattleEnemyCharacter>(Character);
+		if (EnemyCharacter != nullptr)
+		{
+			FString StatusNote = EnemyCharacter->GetStatusNote(Manager);
+			if (!StatusNote.IsEmpty())
+			{
+				AddStatusBox(TEXT("!"), TEXT("Status"), StatusNote, false);
+			}
+		}
+	}
+}
+bool ABattleHUD::ShouldShowModifier(FStatModifier Modifier)
+{
+	if (Modifier.SourceId.IsNone())
+	{
+		return false;
+	}
+	if (Modifier.SourceId == FName(TEXT("ArtifactBonus")))
+	{
+		return false;
+	}
+	if (Modifier.Flag != EStatusFlag::None)
+	{
+		return true;
+	}
+	if (FMath::IsNearlyZero(Modifier.Amount))
+	{
+		return false;
+	}
+	return true;
+}
+void ABattleHUD::GatherModifierBoxes(ATurnBattleManager* Manager, AUnshackledCharacterBase* Character)
+{
+	UStatsComponent* Stats = Character->Stats;
+	int32 Count = Stats->GetModifierCount();
+	TArray<FName> SourceIds;
 	for (int32 i = 0; i < Count; i++)
 	{
-		int32 ActionsLeft = Manager->GetPendingActionsLeft(i);
-		FLinearColor BorderColor = FLinearColor(1.0f, 0.75f, 0.2f, 1.0f);
-		if (ActionsLeft <= 1)
+		FStatModifier Modifier = Stats->GetModifierAt(i);
+		if (ShouldShowModifier(Modifier))
 		{
-			BorderColor = FLinearColor(1.0f, 0.15f, 0.15f, 1.0f);
+			if (!SourceIds.Contains(Modifier.SourceId))
+			{
+				SourceIds.Add(Modifier.SourceId);
+			}
 		}
-		DrawRect(BorderColor, Left - 3.0f, Top - 3.0f, TelegraphWidth + 6.0f, TelegraphHeight + 6.0f);
-		FLinearColor BackColor = FLinearColor(0.08f, 0.06f, 0.06f, 0.95f);
-		DrawRect(BackColor, Left, Top, TelegraphWidth, TelegraphHeight);
-		DrawText(Manager->GetPendingName(i), FLinearColor::White, Left + 8.0f, Top + 4.0f, nullptr, 1.0f);
-		FString TimingText = FString::Printf(TEXT("Lands in %d actions"), ActionsLeft);
-		if (ActionsLeft == 1)
-		{
-			TimingText = TEXT("Lands next action!");
-		}
-		DrawText(TimingText, BorderColor, Left + 8.0f, Top + 22.0f, nullptr, 0.8f);
-		Top = Top + TelegraphHeight + TelegraphGap + 3.0f;
 	}
+	for (int32 s = 0; s < SourceIds.Num(); s++)
+	{
+		FString Body;
+		bool bHarmful = false;
+		int32 MostStacks = 1;
+		for (int32 i = 0; i < Count; i++)
+		{
+			FStatModifier Modifier = Stats->GetModifierAt(i);
+			if (Modifier.SourceId == SourceIds[s])
+			{
+				if (ShouldShowModifier(Modifier))
+				{
+					FString Line = DescribeModifier(Modifier);
+					if (Body.IsEmpty())
+					{
+						Body = Line;
+					}
+					else
+					{
+						Body = Body + TEXT("|") + Line;
+					}
+					if (Stats->IsModifierHarmful(i))
+					{
+						bHarmful = true;
+					}
+					if (Modifier.Stacks > MostStacks)
+					{
+						MostStacks = Modifier.Stacks;
+					}
+				}
+			}
+		}
+		FString Title = GetSourceDisplayName(Manager, SourceIds[s]);
+		FString Label = MakeShortLabel(Title);
+		if (MostStacks > 1)
+		{
+			Label = Label + FString::FromInt(MostStacks);
+		}
+		AddStatusBox(Label, Title, Body, bHarmful);
+	}
+}
+float ABattleHUD::DrawStatusBoxRow(float CenterX, float Bottom)
+{
+	int32 Count = BoxLabels.Num();
+	if (Count == 0)
+	{
+		return Bottom;
+	}
+	float Gap = 6.0f;
+	TArray<float> Widths;
+	float TotalWidth = 0.0f;
+	for (int32 i = 0; i < Count; i++)
+	{
+		float LabelWidth = 0.0f;
+		float LabelHeight = 0.0f;
+		GetTextSize(BoxLabels[i], LabelWidth, LabelHeight, nullptr, 0.75f);
+		float BoxWidth = LabelWidth + 8.0f;
+		if (BoxWidth < StatusBoxSize)
+		{
+			BoxWidth = StatusBoxSize;
+		}
+		Widths.Add(BoxWidth);
+		TotalWidth = TotalWidth + BoxWidth;
+		if (i > 0)
+		{
+			TotalWidth = TotalWidth + Gap;
+		}
+	}
+	float Left = CenterX - (TotalWidth / 2.0f);
+	float Top = Bottom - StatusBoxSize;
+	FLinearColor GoodColor = FLinearColor(0.15f, 0.55f, 0.25f, 1.0f);
+	for (int32 i = 0; i < Count; i++)
+	{
+		FLinearColor BorderColor = GoodColor;
+		if (BoxHarmful[i])
+		{
+			BorderColor = UiDownColor;
+		}
+		DrawRect(BorderColor, Left - 2.0f, Top - 2.0f, Widths[i] + 4.0f, StatusBoxSize + 4.0f);
+		DrawRect(UiPanelColor, Left, Top, Widths[i], StatusBoxSize);
+		DrawPanelTextCentered(BoxLabels[i], UiTextColor, Left + (Widths[i] / 2.0f), Top + 4.0f, 0.75f);
+		OfferTooltip(Left - 2.0f, Top - 2.0f, Widths[i] + 4.0f, StatusBoxSize + 4.0f, BoxTitles[i], BoxBodies[i]);
+		Left = Left + Widths[i] + Gap;
+	}
+	return Top - 2.0f;
+}
+FString ABattleHUD::GetSourceDisplayName(ATurnBattleManager* Manager, FName SourceId)
+{
+	const FBossMoveRow* BossMove = Manager->GetBossMove(SourceId);
+	if (BossMove != nullptr)
+	{
+		FString BossMoveName = BossMove->DisplayName.ToString();
+		if (!BossMoveName.IsEmpty())
+		{
+			return BossMoveName;
+		}
+	}
+	const FBattleMoveRow* Move = Manager->GetMove(SourceId);
+	if (Move != nullptr)
+	{
+		FString MoveName = Move->DisplayName.ToString();
+		if (!MoveName.IsEmpty())
+		{
+			return MoveName;
+		}
+	}
+	FString Raw = SourceId.ToString();
+	FString Result;
+	for (int32 i = 0; i < Raw.Len(); i++)
+	{
+		TCHAR Letter = Raw[i];
+		if (Letter == TEXT('_'))
+		{
+			Result.AppendChar(TEXT(' '));
+		}
+		else
+		{
+			if (i > 0)
+			{
+				if (FChar::IsUpper(Letter))
+				{
+					if (FChar::IsLower(Raw[i - 1]))
+					{
+						Result.AppendChar(TEXT(' '));
+					}
+				}
+			}
+			Result.AppendChar(Letter);
+		}
+	}
+	return Result;
+}
+FString ABattleHUD::MakeShortLabel(FString Name)
+{
+	TArray<FString> Words;
+	Name.ParseIntoArray(Words, TEXT(" "), true);
+	if (Words.Num() >= 2)
+	{
+		FString Label = Words[0].Left(1) + Words[1].Left(1);
+		return Label.ToUpper();
+	}
+	if (Words.Num() == 1)
+	{
+		return Words[0].Left(2);
+	}
+	return TEXT("?");
+}
+FString ABattleHUD::GetStatName(ECharacterStat Stat)
+{
+	if (Stat == ECharacterStat::MaxHealth)
+	{
+		return TEXT("Max health");
+	}
+	if (Stat == ECharacterStat::MaxMana)
+	{
+		return TEXT("Max mana");
+	}
+	if (Stat == ECharacterStat::Damage)
+	{
+		return TEXT("Attack");
+	}
+	if (Stat == ECharacterStat::Defense)
+	{
+		return TEXT("Defense");
+	}
+	if (Stat == ECharacterStat::Speed)
+	{
+		return TEXT("Speed");
+	}
+	if (Stat == ECharacterStat::IncomingDamage)
+	{
+		return TEXT("Damage taken");
+	}
+	if (Stat == ECharacterStat::Lifesteal)
+	{
+		return TEXT("Lifesteal");
+	}
+	if (Stat == ECharacterStat::Reflect)
+	{
+		return TEXT("Reflects damage");
+	}
+	return TEXT("Poison");
+}
+FString ABattleHUD::FormatSigned(float Value, bool bPercent)
+{
+	float Rounded = FMath::RoundToFloat(Value * 10.0f) / 10.0f;
+	FString Number;
+	if (FMath::IsNearlyEqual(Rounded, FMath::RoundToFloat(Rounded)))
+	{
+		Number = FString::FromInt(FMath::RoundToInt(Rounded));
+	}
+	else
+	{
+		Number = FString::Printf(TEXT("%.1f"), Rounded);
+	}
+	if (Rounded >= 0.0f)
+	{
+		Number = TEXT("+") + Number;
+	}
+	if (bPercent)
+	{
+		Number = Number + TEXT("%");
+	}
+	return Number;
+}
+FString ABattleHUD::DescribeModifier(FStatModifier Modifier)
+{
+	float Total = Modifier.Amount * Modifier.Stacks;
+	FString Text;
+	if (Modifier.Flag == EStatusFlag::Root)
+	{
+		Text = TEXT("Rooted: cannot move");
+	}
+	else if (Modifier.Flag == EStatusFlag::Stun)
+	{
+		Text = TEXT("Stunned: cannot act");
+	}
+	else if (Modifier.Flag == EStatusFlag::Freeze)
+	{
+		Text = TEXT("Frozen: cannot act");
+	}
+	else if (Modifier.Stat == ECharacterStat::Poison)
+	{
+		FString PoisonAmount = FormatSigned(Total * 100.0f, true);
+		PoisonAmount = PoisonAmount.Replace(TEXT("+"), TEXT(""));
+		Text = FString::Printf(TEXT("Poison: loses %s of max health each round"), *PoisonAmount);
+	}
+	else
+	{
+		bool bPercent = false;
+		float ShownValue = Total;
+		if (Modifier.Kind == EModifierKind::Percent)
+		{
+			bPercent = true;
+			ShownValue = Total * 100.0f;
+		}
+		Text = GetStatName(Modifier.Stat) + TEXT(" ") + FormatSigned(ShownValue, bPercent);
+	}
+	if (Modifier.MaxStacks > 1)
+	{
+		Text = Text + FString::Printf(TEXT(" (%d / %d stacks)"), Modifier.Stacks, Modifier.MaxStacks);
+	}
+	if (Modifier.TurnsLeft > 0)
+	{
+		Text = Text + FString::Printf(TEXT(", %d rounds left"), Modifier.TurnsLeft);
+	}
+	if (Modifier.HitsRemaining > 0)
+	{
+		Text = Text + FString::Printf(TEXT(", next %d hits"), Modifier.HitsRemaining);
+	}
+	return Text;
+}
+bool ABattleHUD::IsMenuOpenFor(ATurnBattleManager* Manager, int32 MemberIndex)
+{
+	if (Manager->GetState() != EBattleState::PlayerPhase)
+	{
+		return false;
+	}
+	if (MemberIndex != Manager->GetMenuMemberIndex())
+	{
+		return false;
+	}
+	if (Manager->GetMenuStage() == EBattleMenuStage::PickMember)
+	{
+		return false;
+	}
+	return true;
 }
 void ABattleHUD::DrawPartyCards(ATurnBattleManager* Manager)
 {
@@ -222,30 +737,22 @@ void ABattleHUD::DrawPartyCards(ATurnBattleManager* Manager)
 	{
 		return;
 	}
-	float TotalWidth = (Count * BattleCardWidth) + ((Count - 1) * BattleCardGap);
-	float Left = (Canvas->SizeX - TotalWidth) / 2.0f;
 	float Top = Canvas->SizeY - BattleBottomMargin - BattleCardHeight;
+	int32 MenuCard = -1;
+	float MenuCardLeft = 0.0f;
 	for (int32 i = 0; i < Count; i++)
 	{
+		float Left = BattleCardsLeft + (i * (BattleCardWidth + BattleCardGap));
 		DrawPartyCard(Manager, i, Left, Top);
-		if (i == Manager->GetMenuMemberIndex())
+		if (IsMenuOpenFor(Manager, i))
 		{
-			if (Manager->GetState() == EBattleState::PlayerPhase)
-			{
-				if (Manager->GetMenuStage() != EBattleMenuStage::PickMember)
-				{
-					if (IsShowingItems(Manager))
-					{
-						DrawItemList(Manager, Left, Top);
-					}
-					else
-					{
-						DrawActionList(Manager, Left, Top);
-					}
-				}
-			}
+			MenuCard = i;
+			MenuCardLeft = Left;
 		}
-		Left = Left + BattleCardWidth + BattleCardGap;
+	}
+	if (MenuCard >= 0)
+	{
+		DrawCommandBubble(Manager, MenuCardLeft, Top);
 	}
 }
 void ABattleHUD::DrawPartyCard(ATurnBattleManager* Manager, int32 MemberIndex, float Left, float Top)
@@ -255,174 +762,353 @@ void ABattleHUD::DrawPartyCard(ATurnBattleManager* Manager, int32 MemberIndex, f
 	{
 		return;
 	}
-	bool bHovered = false;
+	bool bSelected = false;
 	if (Manager->GetState() == EBattleState::PlayerPhase)
 	{
 		if (MemberIndex == Manager->GetMenuMemberIndex())
 		{
-			bHovered = true;
+			bSelected = true;
 		}
 	}
-	FLinearColor BorderColor = FLinearColor(0.2f, 0.2f, 0.2f, 0.9f);
-	if (bHovered)
+	FLinearColor BorderColor = UiBorderColor;
+	FLinearColor FillColor = UiPanelColor;
+	if (bSelected)
 	{
-		BorderColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
+		BorderColor = UiHighlightColor;
+		FillColor = UiSelectedFillColor;
 	}
-	if (Manager->GetState() == EBattleState::PlayerPhase)
+	if (IsAllyTargeted(Manager, MemberIndex))
 	{
-		if (Manager->GetMenuStage() == EBattleMenuStage::PickTarget)
-		{
-			if (MemberIndex == Manager->GetMenuTargetIndex())
-			{
-				BorderColor = FLinearColor(0.3f, 0.9f, 1.0f, 1.0f);
-			}
-		}
+		BorderColor = FLinearColor(0.3f, 0.9f, 1.0f, 1.0f);
 	}
-	DrawRect(BorderColor, Left - BattleCardBorder, Top - BattleCardBorder, BattleCardWidth + (BattleCardBorder * 2.0f), BattleCardHeight + (BattleCardBorder * 2.0f));
-	FLinearColor BackColor = FLinearColor(0.08f, 0.08f, 0.12f, 0.95f);
-	DrawRect(BackColor, Left, Top, BattleCardWidth, BattleCardHeight);
-	DrawText(Member->DisplayName, FLinearColor::White, Left + 6.0f, Top + 3.0f, nullptr, 1.0f);
-	float BarWidthInCard = BattleCardWidth - 12.0f;
-	float MaxHealth = Member->Health->MaxHealth;
-	float HealthFraction = 0.0f;
-	if (MaxHealth > 0.0f)
-	{
-		HealthFraction = Member->Health->CurrentHealth / MaxHealth;
-	}
-	FString HealthText = FString::Printf(TEXT("HP %d / %d"), FMath::CeilToInt(Member->Health->CurrentHealth), FMath::CeilToInt(MaxHealth));
-	DrawText(HealthText, FLinearColor::White, Left + 6.0f, Top + 21.0f, nullptr, 0.75f);
-	FLinearColor BarBack = FLinearColor(0.05f, 0.05f, 0.05f, 0.9f);
-	FLinearColor HealthFront = FLinearColor(0.1f, 0.9f, 0.2f, 1.0f);
-	DrawRect(BarBack, Left + 6.0f, Top + 34.0f, BarWidthInCard, 7.0f);
-	DrawRect(HealthFront, Left + 6.0f, Top + 34.0f, BarWidthInCard * HealthFraction, 7.0f);
+	DrawBox(BorderColor, FillColor, Left, Top, BattleCardWidth, BattleCardHeight);
+	DrawPanelText(Member->DisplayName, UiTextColor, Left + 8.0f, Top + 4.0f, 0.9f);
+	float PortraitSize = BattleCardWidth - 24.0f;
+	float PortraitTop = Top + 24.0f;
+	DrawPortraitBox(Member->Portrait, Left + 12.0f, PortraitTop, PortraitSize, UiBorderColor);
+	float BarLeft = Left + 8.0f;
+	float CardBarWidth = BattleCardWidth - 16.0f;
+	float HealthTop = PortraitTop + PortraitSize + 8.0f;
+	float ManaTop = HealthTop + 16.0f;
 	float MaxMana = Member->Stats->GetFinal(ECharacterStat::MaxMana);
-	float ManaFraction = 0.0f;
-	if (MaxMana > 0.0f)
-	{
-		ManaFraction = Member->Stats->CurrentMana / MaxMana;
-	}
-	FString ManaText = FString::Printf(TEXT("MP %d / %d"), FMath::FloorToInt(Member->Stats->CurrentMana), FMath::CeilToInt(MaxMana));
-	DrawText(ManaText, FLinearColor::White, Left + 6.0f, Top + 43.0f, nullptr, 0.75f);
-	FLinearColor ManaFront = FLinearColor(0.2f, 0.5f, 1.0f, 1.0f);
-	DrawRect(BarBack, Left + 6.0f, Top + 56.0f, BarWidthInCard, 7.0f);
-	DrawRect(ManaFront, Left + 6.0f, Top + 56.0f, BarWidthInCard * ManaFraction, 7.0f);
-	FString StatusText = TEXT("Ready");
-	FLinearColor StatusColor = FLinearColor(0.7f, 1.0f, 0.7f, 1.0f);
+	DrawResourceBar(BarLeft, HealthTop, CardBarWidth, 12.0f, Member->Health->CurrentHealth, Member->Health->MaxHealth, UiHealthColor, true);
+	DrawResourceBar(BarLeft, ManaTop, CardBarWidth, 10.0f, Member->Stats->CurrentMana, MaxMana, UiManaColor, true);
+	FString StatusText;
+	bool bDim = false;
 	if (Member->Health->IsDead())
 	{
 		StatusText = TEXT("Down");
-		StatusColor = FLinearColor(0.9f, 0.1f, 0.1f, 1.0f);
+		bDim = true;
 	}
-	else if (Manager->IsMemberBlocking(MemberIndex))
+	else
 	{
-		StatusText = TEXT("Blocking");
-		StatusColor = FLinearColor(0.4f, 0.9f, 1.0f, 1.0f);
+		if (!Manager->CanMemberAct(MemberIndex))
+		{
+			StatusText = TEXT("Done");
+			bDim = true;
+		}
 	}
-	else if (!Manager->CanMemberAct(MemberIndex))
+	if (bDim)
 	{
-		StatusText = TEXT("Done");
-		StatusColor = FLinearColor(0.6f, 0.6f, 0.6f, 1.0f);
-	}
-	DrawText(StatusText, StatusColor, Left + 6.0f, Top + 69.0f, nullptr, 0.85f);
-	if (Member->Health->Shield > 0.0f)
-	{
-		FString ShieldText = FString::Printf(TEXT("Shield %d"), FMath::CeilToInt(Member->Health->Shield));
-		DrawText(ShieldText, FLinearColor(0.85f, 0.85f, 1.0f, 1.0f), Left + 62.0f, Top + 69.0f, nullptr, 0.75f);
-	}
-	FString NoteText = Member->GetBattleCardNote();
-	if (!NoteText.IsEmpty())
-	{
-		DrawText(NoteText, FLinearColor(1.0f, 0.8f, 0.4f, 1.0f), Left + 6.0f, Top + 87.0f, nullptr, 0.7f);
-	}
-	FString EnemyNoteText = Manager->GetEnemyNotesForMember(MemberIndex);
-	if (!EnemyNoteText.IsEmpty())
-	{
-		DrawText(EnemyNoteText, FLinearColor(0.85f, 0.5f, 1.0f, 1.0f), Left + 6.0f, Top + 101.0f, nullptr, 0.7f);
-	}
-	if (Member->Health->IsDead() || !Manager->CanMemberAct(MemberIndex))
-	{
-		FLinearColor DimColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.45f);
+		FLinearColor DimColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.4f);
 		DrawRect(DimColor, Left, Top, BattleCardWidth, BattleCardHeight);
+		float StatusWidth = 0.0f;
+		float StatusHeight = 0.0f;
+		GetTextSize(StatusText, StatusWidth, StatusHeight, nullptr, 1.3f);
+		float StatusLeft = Left + ((BattleCardWidth - StatusWidth) / 2.0f);
+		float StatusTop = PortraitTop + ((PortraitSize - StatusHeight) / 2.0f);
+		DrawShadowedText(StatusText, FLinearColor::White, StatusLeft, StatusTop, 1.3f);
+	}
+	int32 DamageNow = FMath::RoundToInt(Member->Stats->GetFinal(ECharacterStat::Damage));
+	int32 DefenseNow = FMath::RoundToInt(Member->Stats->GetFinal(ECharacterStat::Defense));
+	FString CardText = FString::Printf(TEXT("HP %d / %d|MP %d / %d|Damage %d   Defense %d"), FMath::CeilToInt(Member->Health->CurrentHealth), FMath::CeilToInt(Member->Health->MaxHealth), FMath::FloorToInt(Member->Stats->CurrentMana), FMath::CeilToInt(MaxMana), DamageNow, DefenseNow);
+	OfferTooltip(Left, Top, BattleCardWidth, BattleCardHeight, Member->DisplayName, CardText);
+}
+void ABattleHUD::DrawCommandBubble(ATurnBattleManager* Manager, float CardLeft, float CardTop)
+{
+	int32 Count = Manager->GetMenuCommandCount();
+	float Height = (Count * ActionRowHeight) + 12.0f;
+	float Left = CardLeft;
+	float Bottom = CardTop - 18.0f;
+	float Top = Bottom - Height;
+	DrawPanel(Left, Top, CommandPanelWidth, Height);
+	float TailCenter = Left + 32.0f;
+	DrawRect(UiBorderColor, TailCenter - 9.0f, Bottom + UiBorderThickness, 18.0f, 4.0f);
+	DrawRect(UiBorderColor, TailCenter - 6.0f, Bottom + UiBorderThickness + 4.0f, 12.0f, 4.0f);
+	DrawRect(UiBorderColor, TailCenter - 3.0f, Bottom + UiBorderThickness + 8.0f, 6.0f, 4.0f);
+	int32 Highlight = Manager->GetMenuCommandIndex();
+	for (int32 c = 0; c < Count; c++)
+	{
+		float RowTop = Top + 6.0f + (c * ActionRowHeight);
+		bool bSelected = false;
+		if (c == Highlight)
+		{
+			bSelected = true;
+		}
+		FString Label = Manager->GetCommandLabel(c);
+		DrawSubmenuRow(Label, Left + 6.0f, RowTop, CommandPanelWidth - 12.0f, bSelected, Manager->IsCommandUsable(c));
+		OfferTooltip(Left, RowTop, CommandPanelWidth, ActionRowHeight, Label, GetCommandTooltipText(Manager, c));
+	}
+	EBattleMenuStage Stage = Manager->GetMenuStage();
+	float SubLeft = Left + CommandPanelWidth + 14.0f;
+	bool bShowMoves = false;
+	bool bShowItems = false;
+	if (Stage == EBattleMenuStage::PickAction)
+	{
+		bShowMoves = true;
+	}
+	if (Stage == EBattleMenuStage::PickItem)
+	{
+		bShowItems = true;
+	}
+	if (Stage == EBattleMenuStage::PickEnemy)
+	{
+		if (Manager->GetReturnStage() == EBattleMenuStage::PickAction)
+		{
+			bShowMoves = true;
+		}
+	}
+	if (Stage == EBattleMenuStage::PickTarget)
+	{
+		if (Manager->IsPickingItemTarget())
+		{
+			bShowItems = true;
+		}
+		else
+		{
+			if (Manager->GetReturnStage() == EBattleMenuStage::PickAction)
+			{
+				bShowMoves = true;
+			}
+		}
+	}
+	if (bShowMoves)
+	{
+		DrawMoveSubmenu(Manager, SubLeft, Bottom);
+		return;
+	}
+	if (bShowItems)
+	{
+		DrawItemSubmenu(Manager, SubLeft, Bottom);
+		return;
+	}
+	if (Stage == EBattleMenuStage::PickCommand)
+	{
+		FString Label = Manager->GetCommandLabel(Highlight);
+		FString Body = TEXT("Choose one of this member's moves.");
+		if (Highlight == 0)
+		{
+			Body = Manager->GetEntryDescription(Manager->GetCommandEntry(0));
+		}
+		if (Highlight >= 2)
+		{
+			Body = Manager->GetEntryDescription(Manager->GetCommandEntry(Highlight));
+		}
+		DrawDetailPanel(Label, Body, SubLeft, Bottom);
 	}
 }
-void ABattleHUD::DrawActionList(ATurnBattleManager* Manager, float CardLeft, float CardTop)
+void ABattleHUD::DrawSubmenuRow(FString Label, float Left, float Top, float Width, bool bSelected, bool bUsable)
+{
+	if (bSelected)
+	{
+		DrawRect(UiHighlightColor, Left, Top, Width, ActionRowHeight - 2.0f);
+		DrawRect(UiSelectedFillColor, Left + 2.0f, Top + 2.0f, Width - 4.0f, ActionRowHeight - 6.0f);
+	}
+	FLinearColor TextColor = UiTextColor;
+	if (!bUsable)
+	{
+		TextColor = UiMutedTextColor;
+	}
+	DrawPanelText(Label, TextColor, Left + 8.0f, Top + 4.0f, 0.95f);
+}
+void ABattleHUD::DrawMoveSubmenu(ATurnBattleManager* Manager, float Left, float Bottom)
 {
 	int32 Count = Manager->GetMenuActionCount();
-	float PanelHeight = (Count * ActionRowHeight) + 12.0f;
-	float PanelTop = CardTop - PanelHeight - ActionPanelGap;
-	float PanelLeft = CardLeft;
-	FLinearColor BorderColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-	DrawRect(BorderColor, PanelLeft - 3.0f, PanelTop - 3.0f, ActionPanelWidth + 6.0f, PanelHeight + 6.0f);
-	FLinearColor BackColor = FLinearColor(0.06f, 0.06f, 0.1f, 0.97f);
-	DrawRect(BackColor, PanelLeft, PanelTop, ActionPanelWidth, PanelHeight);
-	int32 MemberIndex = Manager->GetMenuMemberIndex();
-	for (int32 i = 0; i < Count; i++)
-	{
-		float RowTop = PanelTop + 6.0f + (i * ActionRowHeight);
-		FName EntryName = Manager->GetMenuEntry(i);
-		bool bUsable = Manager->IsEntryUsable(MemberIndex, EntryName);
-		if (i == Manager->GetMenuActionIndex())
-		{
-			FLinearColor HighlightColor = FLinearColor(0.25f, 0.22f, 0.05f, 1.0f);
-			DrawRect(HighlightColor, PanelLeft + 4.0f, RowTop, ActionPanelWidth - 8.0f, ActionRowHeight - 2.0f);
-		}
-		FString RowText = Manager->GetEntryLabel(EntryName);
-		FLinearColor TextColor = FLinearColor::White;
-		if (!bUsable)
-		{
-			TextColor = FLinearColor(0.45f, 0.45f, 0.45f, 1.0f);
-		}
-		DrawText(RowText, TextColor, PanelLeft + 10.0f, RowTop + 3.0f, nullptr, 0.95f);
-	}
-}
-void ABattleHUD::DrawHintText(ATurnBattleManager* Manager)
-{
-	if (Manager->GetState() != EBattleState::PlayerPhase)
+	if (Count == 0)
 	{
 		return;
 	}
-	FString Hint = TEXT("Left / Right: choose member     Space: select     R: character info");
-	if (Manager->GetMenuStage() == EBattleMenuStage::PickAction)
+	int32 Selected = Manager->GetMenuActionIndex();
+	int32 VisibleRows = SubmenuVisibleRows;
+	if (VisibleRows > Count)
 	{
-		Hint = TEXT("Up / Down: choose action     Space: confirm     Esc: back     R: character info");
+		VisibleRows = Count;
 	}
-	if (Manager->GetMenuStage() == EBattleMenuStage::PickTarget)
+	int32 FirstVisible = Selected - (VisibleRows / 2);
+	if (FirstVisible > Count - VisibleRows)
 	{
-		Hint = TEXT("Left / Right: choose ally     Space: confirm     Esc: back");
-		if (Manager->IsPickingItemTarget())
+		FirstVisible = Count - VisibleRows;
+	}
+	if (FirstVisible < 0)
+	{
+		FirstVisible = 0;
+	}
+	float Height = (VisibleRows * ActionRowHeight) + 12.0f;
+	float Top = Bottom - Height;
+	DrawPanel(Left, Top, SubmenuWidth, Height);
+	int32 MemberIndex = Manager->GetMenuMemberIndex();
+	for (int32 Row = 0; Row < VisibleRows; Row++)
+	{
+		int32 i = FirstVisible + Row;
+		float RowTop = Top + 6.0f + (Row * ActionRowHeight);
+		FName EntryName = Manager->GetMenuEntry(i);
+		bool bSelected = false;
+		if (i == Selected)
 		{
-			Hint = TEXT("Left / Right: choose who gets the item     Space: use     Esc: back");
+			bSelected = true;
 		}
+		FString Label = Manager->GetEntryLabel(EntryName);
+		DrawSubmenuRow(Label, Left + 6.0f, RowTop, SubmenuWidth - 12.0f, bSelected, Manager->IsEntryUsable(MemberIndex, EntryName));
+		OfferTooltip(Left, RowTop, SubmenuWidth, ActionRowHeight, Label, GetMoveTooltipText(Manager, EntryName));
 	}
-	if (Manager->GetMenuStage() == EBattleMenuStage::PickItem)
+	if (FirstVisible > 0)
 	{
-		Hint = TEXT("Up / Down: choose item     Space: confirm     Esc: back");
+		DrawPanelText(TEXT("more above"), UiMutedTextColor, Left + SubmenuWidth - 80.0f, Top - 18.0f, 0.7f);
 	}
-	if (Manager->GetMenuStage() == EBattleMenuStage::PickEnemy)
-	{
-		Hint = TEXT("Left / Right: choose enemy     Space: confirm     Esc: back");
-		if (Manager->GetFirstEnemyPick() >= 0)
-		{
-			Hint = TEXT("Left / Right: choose the second target     Space: confirm     Esc: back");
-		}
-	}
-	if (Manager->GetMenuStage() != EBattleMenuStage::PickMember)
-	{
-		FName EntryName = Manager->GetMenuEntry(Manager->GetMenuActionIndex());
-		FString Description = Manager->GetEntryDescription(EntryName);
-		if (IsShowingItems(Manager))
-		{
-			Description = Manager->GetMenuItemDescription();
-		}
-		float DescriptionTop = BossTopMargin + 22.0f + BossBarHeight + 68.0f;
-		DrawCenteredText(Description, FLinearColor(1.0f, 0.95f, 0.7f, 1.0f), Canvas->SizeX / 2.0f, DescriptionTop, 1.0f);
-	}
-	DrawCenteredText(Hint, FLinearColor(0.8f, 0.8f, 0.8f, 1.0f), Canvas->SizeX / 2.0f, Canvas->SizeY - 22.0f, 0.85f);
+	FName SelectedEntry = Manager->GetMenuEntry(Selected);
+	DrawDetailPanel(Manager->GetEntryLabel(SelectedEntry), Manager->GetEntryDescription(SelectedEntry), Left + SubmenuWidth + 14.0f, Bottom);
 }
-void ABattleHUD::DrawRetributionOrder(ATurnBattleManager* Manager)
+void ABattleHUD::DrawItemSubmenu(ATurnBattleManager* Manager, float Left, float Bottom)
+{
+	int32 Count = Manager->GetMenuItemCount();
+	if (Count == 0)
+	{
+		return;
+	}
+	int32 Selected = Manager->GetMenuItemIndex();
+	int32 VisibleRows = SubmenuVisibleRows;
+	if (VisibleRows > Count)
+	{
+		VisibleRows = Count;
+	}
+	int32 FirstVisible = Selected - (VisibleRows / 2);
+	if (FirstVisible > Count - VisibleRows)
+	{
+		FirstVisible = Count - VisibleRows;
+	}
+	if (FirstVisible < 0)
+	{
+		FirstVisible = 0;
+	}
+	float Height = (VisibleRows * ActionRowHeight) + 12.0f;
+	float Top = Bottom - Height;
+	DrawPanel(Left, Top, SubmenuWidth, Height);
+	for (int32 Row = 0; Row < VisibleRows; Row++)
+	{
+		int32 i = FirstVisible + Row;
+		float RowTop = Top + 6.0f + (Row * ActionRowHeight);
+		bool bSelected = false;
+		if (i == Selected)
+		{
+			bSelected = true;
+		}
+		FString Label = Manager->GetMenuItemLabel(i);
+		DrawSubmenuRow(Label, Left + 6.0f, RowTop, SubmenuWidth - 12.0f, bSelected, true);
+		OfferTooltip(Left, RowTop, SubmenuWidth, ActionRowHeight, Label, GetItemTooltipText(Manager->GetMenuItemId(i)));
+	}
+	if (FirstVisible > 0)
+	{
+		DrawPanelText(TEXT("more above"), UiMutedTextColor, Left + SubmenuWidth - 80.0f, Top - 18.0f, 0.7f);
+	}
+	DrawDetailPanel(Manager->GetMenuItemLabel(Selected), Manager->GetMenuItemDescription(), Left + SubmenuWidth + 14.0f, Bottom);
+}
+void ABattleHUD::DrawDetailPanel(FString Title, FString Body, float Left, float Bottom)
+{
+	if (Title.IsEmpty())
+	{
+		if (Body.IsEmpty())
+		{
+			return;
+		}
+	}
+	float Width = DetailPanelWidth;
+	if (Left + Width > Canvas->SizeX - 10.0f)
+	{
+		Left = Canvas->SizeX - 10.0f - Width;
+	}
+	TArray<FString> Lines = WrapText(Body, Width - 24.0f, 0.9f);
+	float TitleHeight = GetLineHeight(1.0f);
+	float LineHeight = GetLineHeight(0.9f);
+	float Height = 10.0f + TitleHeight + 2.0f + (Lines.Num() * LineHeight) + 8.0f;
+	float Top = Bottom - Height;
+	DrawPanel(Left, Top, Width, Height);
+	DrawPanelText(Title, UiTextColor, Left + 12.0f, Top + 8.0f, 1.0f);
+	float LineTop = Top + 10.0f + TitleHeight + 2.0f;
+	for (int32 i = 0; i < Lines.Num(); i++)
+	{
+		DrawPanelText(Lines[i], UiTextColor, Left + 12.0f, LineTop, 0.9f);
+		LineTop = LineTop + LineHeight;
+	}
+}
+FString ABattleHUD::GetMoveTooltipText(ATurnBattleManager* Manager, FName EntryName)
+{
+	const FBattleMoveRow* Move = Manager->GetMove(EntryName);
+	if (Move == nullptr)
+	{
+		return Manager->GetEntryDescription(EntryName);
+	}
+	FString CostLine = TEXT("No mana cost");
+	int32 Cost = FMath::RoundToInt(Manager->GetMoveManaCost(Move));
+	if (Cost > 0)
+	{
+		CostLine = FString::Printf(TEXT("Mana %d"), Cost);
+	}
+	if (!Manager->IsMoveUnlocked(Move))
+	{
+		CostLine = CostLine + FString::Printf(TEXT("   Unlocks on floor %d"), Move->UnlockFloor);
+	}
+	FString FullText;
+	APlayerController* OwningController = GetOwningPlayerController();
+	if (OwningController != nullptr)
+	{
+		UCharacterInfoComponent* Info = OwningController->FindComponentByClass<UCharacterInfoComponent>();
+		if (Info != nullptr)
+		{
+			FullText = Info->FindBattleMoveText(EntryName);
+		}
+	}
+	if (FullText.IsEmpty())
+	{
+		FullText = Move->Description.ToString();
+	}
+	return CostLine + TEXT("|") + FullText;
+}
+FString ABattleHUD::GetCommandTooltipText(ATurnBattleManager* Manager, int32 CommandIndex)
+{
+	if (CommandIndex == 0)
+	{
+		return GetMoveTooltipText(Manager, Manager->GetCommandEntry(0));
+	}
+	if (CommandIndex == 1)
+	{
+		return TEXT("Opens the list of this member's moves. Hover a move for its full details.");
+	}
+	return Manager->GetEntryDescription(Manager->GetCommandEntry(CommandIndex));
+}
+FString ABattleHUD::GetItemTooltipText(FName ItemId)
+{
+	UUnshackledGameInstance* GameInstanceRef = Cast<UUnshackledGameInstance>(UGameplayStatics::GetGameInstance(this));
+	if (GameInstanceRef == nullptr)
+	{
+		return FString();
+	}
+	const FActiveItemRow* Row = GameInstanceRef->GetItemRow(ItemId);
+	if (Row == nullptr)
+	{
+		return FString();
+	}
+	FString Text = Row->Description.ToString();
+	Text = Text + FString::Printf(TEXT("|You have %d."), GameInstanceRef->GetItemCount(ItemId));
+	return Text;
+}
+void ABattleHUD::DrawBattleRetribution(ATurnBattleManager* Manager)
 {
 	EBattleState State = Manager->GetState();
-	if (State == EBattleState::Won || State == EBattleState::Lost)
+	if (State == EBattleState::Won)
+	{
+		return;
+	}
+	if (State == EBattleState::Lost)
 	{
 		return;
 	}
@@ -431,89 +1117,25 @@ void ABattleHUD::DrawRetributionOrder(ATurnBattleManager* Manager)
 	{
 		return;
 	}
+	TArray<APartyMemberCharacter*> Members;
+	for (int32 i = 0; i < StepCount; i++)
+	{
+		Members.Add(Manager->GetRetributionMember(i));
+	}
 	bool bFailed = Manager->IsRetributionFailed();
 	bool bDone = Manager->IsRetributionDone();
-	int32 Progress = Manager->GetRetributionProgress();
-	FString Label = TEXT("Retribution: act in this order");
+	FString Label = TEXT("Retribution order");
 	if (Manager->IsUnityActive())
 	{
-		Label = TEXT("Retribution (Unity): act in this order");
+		Label = TEXT("Retribution order (Unity)");
 	}
-	FLinearColor LabelColor = FLinearColor::White;
 	if (bFailed)
 	{
 		Label = TEXT("Retribution failed this round");
-		LabelColor = FLinearColor(1.0f, 0.6f, 0.2f, 1.0f);
 	}
 	if (bDone)
 	{
 		Label = TEXT("Retribution complete!");
-		LabelColor = FLinearColor(0.4f, 1.0f, 0.5f, 1.0f);
 	}
-	DrawText(Label, LabelColor, BattleRetributionLeft, BattleRetributionTop, nullptr, 0.9f);
-	float BoxTop = BattleRetributionTop + 20.0f;
-	for (int32 i = 0; i < StepCount; i++)
-	{
-		APartyMemberCharacter* Member = Manager->GetRetributionMember(i);
-		if (Member != nullptr)
-		{
-			float BoxLeft = BattleRetributionLeft + (i * (BattleRetributionBoxWidth + BattleRetributionBoxGap));
-			FLinearColor BoxColor = FLinearColor(0.15f, 0.15f, 0.2f, 0.85f);
-			if (i < Progress)
-			{
-				BoxColor = FLinearColor(0.1f, 0.55f, 0.2f, 0.9f);
-			}
-			if (i == Progress)
-			{
-				BoxColor = FLinearColor(0.6f, 0.5f, 0.1f, 0.95f);
-			}
-			if (bFailed)
-			{
-				BoxColor = FLinearColor(0.35f, 0.1f, 0.1f, 0.85f);
-			}
-			if (bDone)
-			{
-				BoxColor = FLinearColor(0.1f, 0.55f, 0.2f, 0.9f);
-			}
-			DrawRect(BoxColor, BoxLeft, BoxTop, BattleRetributionBoxWidth, BattleRetributionBoxHeight);
-			FString StepText = FString::Printf(TEXT("%d. %s"), i + 1, *Member->DisplayName);
-			DrawText(StepText, FLinearColor::White, BoxLeft + 5.0f, BoxTop + 4.0f, nullptr, 0.8f);
-		}
-	}
-}
-bool ABattleHUD::IsShowingItems(ATurnBattleManager* Manager) const
-{
-	if (Manager->GetMenuStage() == EBattleMenuStage::PickItem)
-	{
-		return true;
-	}
-	if (Manager->GetMenuStage() == EBattleMenuStage::PickTarget)
-	{
-		if (Manager->IsPickingItemTarget())
-		{
-			return true;
-		}
-	}
-	return false;
-}
-void ABattleHUD::DrawItemList(ATurnBattleManager* Manager, float CardLeft, float CardTop)
-{
-	int32 Count = Manager->GetMenuItemCount();
-	float PanelHeight = (Count * ActionRowHeight) + 12.0f;
-	float PanelTop = CardTop - PanelHeight - ActionPanelGap;
-	float PanelLeft = CardLeft;
-	FLinearColor BorderColor = FLinearColor(0.4f, 1.0f, 0.5f, 1.0f);
-	DrawRect(BorderColor, PanelLeft - 3.0f, PanelTop - 3.0f, ActionPanelWidth + 6.0f, PanelHeight + 6.0f);
-	FLinearColor BackColor = FLinearColor(0.06f, 0.06f, 0.1f, 0.97f);
-	DrawRect(BackColor, PanelLeft, PanelTop, ActionPanelWidth, PanelHeight);
-	for (int32 i = 0; i < Count; i++)
-	{
-		float RowTop = PanelTop + 6.0f + (i * ActionRowHeight);
-		if (i == Manager->GetMenuItemIndex())
-		{
-			FLinearColor HighlightColor = FLinearColor(0.1f, 0.3f, 0.12f, 1.0f);
-			DrawRect(HighlightColor, PanelLeft + 4.0f, RowTop, ActionPanelWidth - 8.0f, ActionRowHeight - 2.0f);
-		}
-		DrawText(Manager->GetMenuItemLabel(i), FLinearColor::White, PanelLeft + 10.0f, RowTop + 3.0f, nullptr, 0.95f);
-	}
+	DrawOrderChain(Members, Manager->GetRetributionProgress(), bFailed, bDone, Label);
 }

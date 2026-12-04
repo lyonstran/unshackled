@@ -149,6 +149,31 @@ void UCharacterInfoComponent::LoadTables()
 		}
 	}
 }
+FString UCharacterInfoComponent::FindBattleMoveText(FName MoveId)
+{
+	LoadTables();
+	if (InfoTable == nullptr)
+	{
+		return FString();
+	}
+	if (MoveId.IsNone())
+	{
+		return FString();
+	}
+	TArray<FName> AllNames = InfoTable->GetRowNames();
+	for (int32 i = 0; i < AllNames.Num(); i++)
+	{
+		const FCharacterInfoRow* Row = InfoTable->FindRow<FCharacterInfoRow>(AllNames[i], TEXT("CharacterInfo"), false);
+		if (Row != nullptr)
+		{
+			if (Row->BattleMoveId == MoveId)
+			{
+				return Row->Text.ToString();
+			}
+		}
+	}
+	return FString();
+}
 void UCharacterInfoComponent::BuildEntries()
 {
 	EntryRowNames.Empty();

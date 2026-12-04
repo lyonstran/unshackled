@@ -42,6 +42,7 @@ enum class EBattleState
 enum class EBattleMenuStage
 {
 	PickMember,
+	PickCommand,
 	PickAction,
 	PickTarget,
 	PickEnemy,
@@ -71,6 +72,14 @@ public:
 	EBattleMenuStage GetMenuStage() const;
 	int32 GetMenuMemberIndex() const;
 	int32 GetMenuActionIndex() const;
+	int32 GetMenuCommandIndex() const;
+	int32 GetMenuCommandCount() const;
+	FString GetCommandLabel(int32 Index) const;
+	FName GetCommandEntry(int32 Index) const;
+	bool IsCommandUsable(int32 Index) const;
+	FName GetChosenEntry() const;
+	EBattleMenuStage GetReturnStage() const;
+	FName GetMenuItemId(int32 Index) const;
 	int32 GetMenuActionCount() const;
 	FName GetMenuEntry(int32 Index) const;
 	int32 GetMenuTargetIndex() const;
@@ -205,6 +214,10 @@ private:
 	EBattleMenuStage MenuStage = EBattleMenuStage::PickMember;
 	int32 MenuMemberIndex = 0;
 	int32 MenuActionIndex = 0;
+	int32 MenuCommandIndex = 0;
+	FName AttackEntry = NAME_None;
+	FName ChosenEntry = NAME_None;
+	EBattleMenuStage ReturnStage = EBattleMenuStage::PickCommand;
 	int32 MenuTargetIndex = 0;
 	TArray<FName> MenuEntries;
 	TArray<FName> ItemEntries;
@@ -307,6 +320,8 @@ private:
 	bool IsItemEntry(FName EntryName) const;
 	UUnshackledGameInstance* GetUnshackledGameInstance() const;
 	void BuildItemEntries();
+	void ConfirmCommand();
+	void ChooseEntry(FName EntryName);
 	bool HasUsableItems() const;
 	void StartItemPick();
 	void ConfirmItemChoice();

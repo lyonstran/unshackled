@@ -434,6 +434,7 @@ void ATurnBattleManager::ResetMenuToNextMember()
 {
 	MenuStage = EBattleMenuStage::PickMember;
 	MenuActionIndex = 0;
+	MenuCommandIndex = 0;
 	FirstEnemyPick = -1;
 	bPickingItemTarget = false;
 	int32 NextIndex = FindNextActingMember();
@@ -495,6 +496,23 @@ void ATurnBattleManager::MenuStep(int32 Horizontal, int32 Vertical)
 		if (Horizontal != 0)
 		{
 			MoveEnemySelection(Horizontal);
+		}
+		return;
+	}
+	if (MenuStage == EBattleMenuStage::PickCommand)
+	{
+		if (Vertical != 0)
+		{
+			int32 CommandCount = GetMenuCommandCount();
+			MenuCommandIndex = MenuCommandIndex - Vertical;
+			if (MenuCommandIndex < 0)
+			{
+				MenuCommandIndex = CommandCount - 1;
+			}
+			if (MenuCommandIndex >= CommandCount)
+			{
+				MenuCommandIndex = 0;
+			}
 		}
 		return;
 	}
@@ -560,9 +578,15 @@ void ATurnBattleManager::MenuConfirm()
 		if (CanMemberAct(MenuMemberIndex))
 		{
 			BuildMenuEntries(MenuMemberIndex);
-			MenuStage = EBattleMenuStage::PickAction;
+			MenuStage = EBattleMenuStage::PickCommand;
+			MenuCommandIndex = 0;
 			MenuActionIndex = 0;
 		}
+		return;
+	}
+	if (MenuStage == EBattleMenuStage::PickCommand)
+	{
+		ConfirmCommand();
 		return;
 	}
 	if (MenuStage == EBattleMenuStage::PickItem)
@@ -570,37 +594,14 @@ void ATurnBattleManager::MenuConfirm()
 		ConfirmItemChoice();
 		return;
 	}
-	FName EntryName = GetMenuEntry(MenuActionIndex);
-	int32 TargetIndex = MenuMemberIndex;
-	SecondTargetIndex = -1;
 	if (MenuStage == EBattleMenuStage::PickAction)
 	{
-		if (!IsEntryUsable(MenuMemberIndex, EntryName))
-		{
-			ShowMessage(TEXT("Cannot use that right now"), FColor::Orange);
-			return;
-		}
-		if (IsItemEntry(EntryName))
-		{
-			StartItemPick();
-			return;
-		}
-		if (NeedsAllyTarget(EntryName))
-		{
-			StartTargetPick();
-			return;
-		}
-		if (NeedsEnemyTarget(EntryName))
-		{
-			if (CountLivingEnemies() > 1)
-			{
-				StartEnemyPick();
-				return;
-			}
-			TargetIndex = FindFirstLivingEnemy();
-			SecondTargetIndex = TargetIndex;
-		}
+		ChooseEntry(GetMenuEntry(MenuActionIndex));
+		return;
 	}
+	FName EntryName = ChosenEntry;
+	int32 TargetIndex = MenuMemberIndex;
+	SecondTargetIndex = -1;
 	if (MenuStage == EBattleMenuStage::PickEnemy)
 	{
 		if (NeedsTwoEnemyTargets(EntryName))
@@ -635,6 +636,140 @@ void ATurnBattleManager::MenuConfirm()
 		ResetMenuToNextMember();
 	}
 }
+void ATurnBattleManager::ConfirmCommand()
+{
+	if (!IsCommandUsable(MenuCommandIndex))
+	{
+		if (MenuCommandIndex == 1)
+		{
+			ShowMessage(TEXT("No moves available yet"), FColor::Orange);
+		}
+		else
+		{
+			ShowMessage(TEXT("Cannot use that right now"), FColor::Orange);
+		}
+		return;
+	}
+	if (MenuCommandIndex == 1)
+	{
+		MenuStage = EBattleMenuStage::PickAction;
+		return;
+	}
+	ChooseEntry(GetCommandEntry(MenuCommandIndex));
+}
+void ATurnBattleManager::ChooseEntry(FName EntryName)
+{
+	if (!IsEntryUsable(MenuMemberIndex, EntryName))
+	{
+		ShowMessage(TEXT("Cannot use that right now"), FColor::Orange);
+		return;
+	}
+	ChosenEntry = EntryName;
+	ReturnStage = MenuStage;
+	SecondTargetIndex = -1;
+	if (IsItemEntry(EntryName))
+	{
+		StartItemPick();
+		return;
+	}
+	if (NeedsAllyTarget(EntryName))
+	{
+		StartTargetPick();
+		return;
+	}
+	int32 TargetIndex = MenuMemberIndex;
+	if (NeedsEnemyTarget(EntryName))
+	{
+		if (CountLivingEnemies() > 1)
+		{
+			StartEnemyPick();
+			return;
+		}
+		TargetIndex = FindFirstLivingEnemy();
+		SecondTargetIndex = TargetIndex;
+	}
+	bool bActed = TryPlayerMove(MenuMemberIndex, EntryName, TargetIndex);
+	if (bActed)
+	{
+		ResetMenuToNextMember();
+	}
+}
+int32 ATurnBattleManager::GetMenuCommandIndex() const
+{
+	return MenuCommandIndex;
+}
+int32 ATurnBattleManager::GetMenuCommandCount() const
+{
+	return 4;
+}
+FString ATurnBattleManager::GetCommandLabel(int32 Index) const
+{
+	if (Index == 0)
+	{
+		return TEXT("Attack");
+	}
+	if (Index == 1)
+	{
+		return TEXT("Moves");
+	}
+	if (Index == 2)
+	{
+		return TEXT("Items");
+	}
+	return TEXT("Block");
+}
+FName ATurnBattleManager::GetCommandEntry(int32 Index) const
+{
+	if (Index == 0)
+	{
+		return AttackEntry;
+	}
+	if (Index == 1)
+	{
+		return NAME_None;
+	}
+	if (Index == 2)
+	{
+		return FName(TEXT("Item"));
+	}
+	return FName(TEXT("Block"));
+}
+bool ATurnBattleManager::IsCommandUsable(int32 Index) const
+{
+	if (Index == 0)
+	{
+		if (AttackEntry.IsNone())
+		{
+			return false;
+		}
+		return IsEntryUsable(MenuMemberIndex, AttackEntry);
+	}
+	if (Index == 1)
+	{
+		return MenuEntries.Num() > 0;
+	}
+	return IsEntryUsable(MenuMemberIndex, GetCommandEntry(Index));
+}
+FName ATurnBattleManager::GetChosenEntry() const
+{
+	return ChosenEntry;
+}
+EBattleMenuStage ATurnBattleManager::GetReturnStage() const
+{
+	return ReturnStage;
+}
+FName ATurnBattleManager::GetMenuItemId(int32 Index) const
+{
+	if (Index < 0)
+	{
+		return NAME_None;
+	}
+	if (Index >= ItemEntries.Num())
+	{
+		return NAME_None;
+	}
+	return ItemEntries[Index];
+}
 void ATurnBattleManager::MenuBack()
 {
 	if (State != EBattleState::PlayerPhase)
@@ -649,7 +784,7 @@ void ATurnBattleManager::MenuBack()
 			FirstEnemyPick = -1;
 			return;
 		}
-		MenuStage = EBattleMenuStage::PickAction;
+		MenuStage = ReturnStage;
 		return;
 	}
 	if (MenuStage == EBattleMenuStage::PickTarget)
@@ -661,14 +796,21 @@ void ATurnBattleManager::MenuBack()
 		}
 		else
 		{
-			MenuStage = EBattleMenuStage::PickAction;
+			MenuStage = ReturnStage;
 		}
+		return;
 	}
-	else if (MenuStage == EBattleMenuStage::PickItem)
+	if (MenuStage == EBattleMenuStage::PickItem)
 	{
-		MenuStage = EBattleMenuStage::PickAction;
+		MenuStage = EBattleMenuStage::PickCommand;
+		return;
 	}
-	else if (MenuStage == EBattleMenuStage::PickAction)
+	if (MenuStage == EBattleMenuStage::PickAction)
+	{
+		MenuStage = EBattleMenuStage::PickCommand;
+		return;
+	}
+	if (MenuStage == EBattleMenuStage::PickCommand)
 	{
 		MenuStage = EBattleMenuStage::PickMember;
 	}
@@ -775,6 +917,7 @@ bool ATurnBattleManager::IsMoveUnlocked(const FBattleMoveRow* Move) const
 void ATurnBattleManager::BuildMenuEntries(int32 MemberIndex)
 {
 	MenuEntries.Empty();
+	AttackEntry = NAME_None;
 	APartyMemberCharacter* Member = GetPartyMember(MemberIndex);
 	if (Member == nullptr)
 	{
@@ -794,13 +937,26 @@ void ATurnBattleManager::BuildMenuEntries(int32 MemberIndex)
 			{
 				if (Move->MemberId == Member->StatsRowName)
 				{
-					MenuEntries.Add(AllNames[i]);
+					bool bIsAttack = false;
+					if (Move->Category == EBattleAction::Attack)
+					{
+						if (AttackEntry.IsNone())
+						{
+							bIsAttack = true;
+						}
+					}
+					if (bIsAttack)
+					{
+						AttackEntry = AllNames[i];
+					}
+					else
+					{
+						MenuEntries.Add(AllNames[i]);
+					}
 				}
 			}
 		}
 	}
-	MenuEntries.Add(FName(TEXT("Block")));
-	MenuEntries.Add(FName(TEXT("Item")));
 }
 FString ATurnBattleManager::GetEntryLabel(FName EntryName) const
 {
