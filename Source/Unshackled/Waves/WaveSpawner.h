@@ -24,6 +24,8 @@ public:
       AWaveSpawner();
       virtual void Tick(float DeltaTime) override;
       bool IsFloorCleared() const;
+      int32 GetCurrentWave() const;
+      int32 GetTotalWaves();
       UPROPERTY(VisibleAnywhere, Category = "Components")
       UBoxComponent* StartTrigger;
       UPROPERTY(EditAnywhere, Category = "Waves")
@@ -60,6 +62,7 @@ protected:
       int32 CurrentWave = 0;
       float PauseTimer = 0.0f;
       float SpawnTimer = 0.0f;
+      int32 TotalWaves = -1;
       UPROPERTY()
       TArray<TSubclassOf<AEnemyCharacter>> PendingEnemies;
       UPROPERTY()

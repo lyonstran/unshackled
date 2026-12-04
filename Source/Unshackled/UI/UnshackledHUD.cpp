@@ -26,7 +26,7 @@ void AUnshackledHUD::DrawHUD()
                 {
                         if (!Character->IsHidden())
                         {
-                                bShowBars = true;
+                                bShowBars = ShouldDrawWorldBars(Character);
                         }
                 }
                 if (bShowBars)
@@ -40,7 +40,7 @@ void AUnshackledHUD::DrawHUD()
                         }
                 }
         }
-        DrawRetributionTracker();
+        DrawOverworldPanels();
         DrawSwitchMenu();
         DrawMessages();
         DrawPrompt();
@@ -450,62 +450,6 @@ void AUnshackledHUD::DrawBanner()
         DrawText(BannerText, ShadowColor, TextLeft + 2.0f, TextTop + 2.0f, nullptr, BannerScale);
         DrawText(BannerText, MainColor, TextLeft, TextTop, nullptr, BannerScale);
 }
-void AUnshackledHUD::DrawRetributionTracker()
-{
-        AUnshackledPlayerController* MyController = Cast<AUnshackledPlayerController>(GetOwningPlayerController());
-        if (MyController == nullptr)
-        {
-                return;
-        }
-        URetributionComponent* Retribution = MyController->Retribution;
-        if (Retribution == nullptr)
-        {
-                return;
-        }
-        float CooldownLeft = Retribution->GetCooldownRemaining();
-        if (CooldownLeft > 0.0f)
-        {
-                int32 SecondsLeft = FMath::CeilToInt(CooldownLeft);
-                FString CooldownText = FString::Printf(TEXT("Retribution recharging %d"), SecondsLeft);
-                FLinearColor CooldownColor = FLinearColor(1.0f, 0.6f, 0.2f, 1.0f);
-                float CooldownLeftEdge = Canvas->SizeX - RetributionRightMargin - 190.0f;
-                float CooldownTop = Canvas->SizeY - RetributionBottomMargin - RetributionStepHeight + 6.0f;
-                DrawText(CooldownText, CooldownColor, CooldownLeftEdge, CooldownTop);
-                return;
-        }
-        int32 StepCount = Retribution->GetSequenceLength();
-        if (StepCount <= 0)
-        {
-                return;
-        }
-        float TotalWidth = (StepCount * RetributionStepWidth) + ((StepCount - 1) * RetributionStepGap);
-        float StartLeft = Canvas->SizeX - RetributionRightMargin - TotalWidth;
-        float StepTop = Canvas->SizeY - RetributionBottomMargin - RetributionStepHeight;
-        float LabelTop = StepTop - 20.0f;
-        FLinearColor TextColor = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f);
-        DrawText(TEXT("Retribution: switch in this order"), TextColor, StartLeft, LabelTop);
-        int32 Progress = Retribution->GetProgress();
-        for (int32 i = 0; i < StepCount; i++)
-        {
-                APartyMemberCharacter* Member = Retribution->GetSequenceMember(i);
-                if (Member != nullptr)
-                {
-                        float StepLeft = StartLeft + (i * (RetributionStepWidth + RetributionStepGap));
-                        FLinearColor BoxColor = FLinearColor(0.15f, 0.15f, 0.2f, 0.85f);
-                        if (i < Progress)
-                        {
-                                BoxColor = FLinearColor(0.1f, 0.55f, 0.2f, 0.9f);
-                        }
-                        if (i == Progress)
-                        {
-                                BoxColor = FLinearColor(0.6f, 0.5f, 0.1f, 0.95f);
-                        }
-                        DrawRect(BoxColor, StepLeft, StepTop, RetributionStepWidth, RetributionStepHeight);
-                        FString StepText = FString::Printf(TEXT("%d. %s"), i + 1, *Member->DisplayName);
-                        DrawText(StepText, TextColor, StepLeft + 8.0f, StepTop + 6.0f);
-                }
-        }
-}
 void AUnshackledHUD::DrawHealthBar(AUnshackledCharacterBase* Character)
 {
         if (Character->Health->IsDead())
@@ -609,87 +553,45 @@ void AUnshackledHUD::DrawSwitchCard(APartyMemberCharacter* Member, float Left, f
         {
                 return;
         }
-        FLinearColor BorderColor = FLinearColor(0.2f, 0.2f, 0.2f, 0.9f);
+        FLinearColor BorderColor = UiBorderColor;
+        FLinearColor FillColor = UiPanelColor;
         if (bSelected)
         {
-                BorderColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
+                BorderColor = UiHighlightColor;
+                FillColor = UiSelectedFillColor;
         }
         DrawRect(BorderColor, Left - CardBorder, Top - CardBorder, CardWidth + (CardBorder * 2.0f), CardHeight + (CardBorder * 2.0f));
-        FLinearColor BackColor = FLinearColor(0.08f, 0.08f, 0.12f, 0.95f);
-        DrawRect(BackColor, Left, Top, CardWidth, CardHeight);
+        DrawRect(FillColor, Left, Top, CardWidth, CardHeight);
         float PortraitSize = CardWidth - 16.0f;
-        float PortraitLeft = Left + 8.0f;
-        float PortraitTop = Top + 8.0f;
-        if (Member->Portrait != nullptr)
-        {
-                DrawTexture(Member->Portrait, PortraitLeft, PortraitTop, PortraitSize, PortraitSize, 0.0f, 0.0f, 1.0f, 1.0f);
-        }
-        else
-        {
-                FLinearColor PlaceholderColor = FLinearColor(0.3f, 0.35f, 0.5f, 1.0f);
-                DrawRect(PlaceholderColor, PortraitLeft, PortraitTop, PortraitSize, PortraitSize);
-        }
-        FLinearColor TextColor = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f);
-        DrawText(Member->DisplayName, TextColor, Left + 8.0f, Top + PortraitSize + 12.0f);
+        DrawPortraitBox(Member->Portrait, Left + 8.0f, Top + 8.0f, PortraitSize, UiBorderColor);
+        DrawPanelText(Member->DisplayName, UiTextColor, Left + 8.0f, Top + PortraitSize + 12.0f, 1.0f);
         DrawCardStatusText(Member, Left, Top + PortraitSize + 30.0f);
-        float MaxHealth = Member->Health->MaxHealth;
-        float HealthFraction = 0.0f;
-        if (MaxHealth > 0.0f)
-        {
-                HealthFraction = Member->Health->CurrentHealth / MaxHealth;
-        }
         float BarLeft = Left + 8.0f;
         float BarWidthInCard = CardWidth - 16.0f;
-        float ManaBarTop = Top + CardHeight - 28.0f;
-        float HealthBarTop = Top + CardHeight - 16.0f;
+        float ManaBarTop = Top + CardHeight - 30.0f;
+        float HealthBarTop = Top + CardHeight - 17.0f;
         float MaxMana = Member->Stats->GetFinal(ECharacterStat::MaxMana);
-        float ManaFraction = 0.0f;
-        if (MaxMana > 0.0f)
+        DrawResourceBar(BarLeft, ManaBarTop, BarWidthInCard, 9.0f, Member->Stats->CurrentMana, MaxMana, UiManaColor, false);
+        DrawResourceBar(BarLeft, HealthBarTop, BarWidthInCard, 9.0f, Member->Health->CurrentHealth, Member->Health->MaxHealth, UiHealthColor, false);
+        bool bDim = false;
+        if (Member->Health->IsDead())
         {
-                ManaFraction = Member->Stats->CurrentMana / MaxMana;
+                bDim = true;
         }
-        FLinearColor BarBack = FLinearColor(0.05f, 0.05f, 0.05f, 0.9f);
-        FLinearColor ManaFront = FLinearColor(0.2f, 0.5f, 1.0f, 1.0f);
-        DrawRect(BarBack, BarLeft, ManaBarTop, BarWidthInCard, 8.0f);
-        DrawRect(ManaFront, BarLeft, ManaBarTop, BarWidthInCard * ManaFraction, 8.0f);
-        FLinearColor HealthFront = FLinearColor(0.1f, 0.9f, 0.2f, 1.0f);
-        DrawRect(BarBack, BarLeft, HealthBarTop, BarWidthInCard, 8.0f);
-        DrawRect(HealthFront, BarLeft, HealthBarTop, BarWidthInCard * HealthFraction, 8.0f);
-        if (Member->Health->IsDead() || !bChoosable)
+        if (!bChoosable)
         {
-                FLinearColor DimColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.6f);
+                bDim = true;
+        }
+        if (bDim)
+        {
+                FLinearColor DimColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.45f);
                 DrawRect(DimColor, Left, Top, CardWidth, CardHeight);
         }
 }
 void AUnshackledHUD::DrawCardStatusText(APartyMemberCharacter* Member, float Left, float TextTop)
 {
-        float TextLeft = Left + 8.0f;
-        if (Member->Health->IsDead())
-        {
-                FLinearColor DownColor = FLinearColor(0.9f, 0.1f, 0.1f, 1.0f);
-                DrawText(TEXT("Down"), DownColor, TextLeft, TextTop);
-                return;
-        }
-        if (Member->IsPlayerControlled())
-        {
-                FLinearColor LeaderColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-                DrawText(TEXT("Leading"), LeaderColor, TextLeft, TextTop);
-                return;
-        }
-        if (Member->IsGrounded())
-        {
-                FLinearColor GroundedColor = FLinearColor(0.4f, 1.0f, 0.5f, 1.0f);
-                DrawText(TEXT("Grounded"), GroundedColor, TextLeft, TextTop);
-                return;
-        }
-        float CooldownLeft = Member->GetGroundCooldownRemaining();
-        if (CooldownLeft > 0.0f)
-        {
-                int32 SecondsLeft = FMath::CeilToInt(CooldownLeft);
-                FString CooldownText = FString::Printf(TEXT("Cooldown %d"), SecondsLeft);
-                FLinearColor CooldownColor = FLinearColor(1.0f, 0.6f, 0.2f, 1.0f);
-                DrawText(CooldownText, CooldownColor, TextLeft, TextTop);
-        }
+        FString StatusText = GetMemberStatusText(Member);
+        DrawPanelText(StatusText, GetMemberStatusColor(Member), Left + 8.0f, TextTop, 0.9f);
 }
 void AUnshackledHUD::DrawExtraHUD()
 {
@@ -787,416 +689,4 @@ void AUnshackledHUD::DrawMenuRow(FString Label, float CenterX, float Top, bool b
                 TextColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
         }
         DrawMenuText(Label, TextColor, CenterX, Top, MenuOptionScale);
-}
-void AUnshackledHUD::DrawItemMenu()
-{
-        APlayerController* OwningController = GetOwningPlayerController();
-        if (OwningController == nullptr)
-        {
-                return;
-        }
-        UItemMenuComponent* ItemMenu = OwningController->FindComponentByClass<UItemMenuComponent>();
-        if (ItemMenu == nullptr)
-        {
-                return;
-        }
-        if (!ItemMenu->IsOpen())
-        {
-                return;
-        }
-        FLinearColor BackdropColor = FLinearColor(0.0f, 0.0f, 0.0f, MenuBackdropAlpha);
-        DrawRect(BackdropColor, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
-        float CenterX = Canvas->SizeX / 2.0f;
-        float Top = Canvas->SizeY * ItemMenuTopFraction;
-        DrawMenuText(ItemMenu->GetTitle(), FLinearColor::White, CenterX, Top, MenuTitleScale);
-        float RowsTop = Top + (MenuRowHeight * 1.6f);
-        float AfterRows = DrawItemMenuRows(ItemMenu, CenterX, RowsTop);
-        FLinearColor DescriptionColor = FLinearColor(1.0f, 0.95f, 0.7f, 1.0f);
-        DrawMenuText(ItemMenu->GetSelectedDescription(), DescriptionColor, CenterX, AfterRows + 8.0f, 1.1f);
-        float NextTop = AfterRows + 40.0f;
-        if (ItemMenu->GetStage() == EItemMenuStage::PickMember)
-        {
-                DrawItemMemberRow(ItemMenu, CenterX, NextTop);
-                NextTop = NextTop + 60.0f;
-        }
-        if (ItemMenu->GetMode() == EItemMenuMode::Artifacts)
-        {
-                DrawPartyStats(ItemMenu, CenterX, NextTop);
-        }
-        FLinearColor StatusColor = FLinearColor(0.5f, 1.0f, 0.5f, 1.0f);
-        DrawMenuText(ItemMenu->GetStatusText(), StatusColor, CenterX, Canvas->SizeY - 80.0f, 1.1f);
-        FString Hint = TEXT("Up / Down: choose     Space / A: use     Esc / B: back     Q: close");
-        if (ItemMenu->GetMode() == EItemMenuMode::Artifacts)
-        {
-                Hint = TEXT("Up / Down: choose     Left / Right: character pages     Space / A: equip or unequip     Esc / B or R: close");
-        }
-        if (ItemMenu->GetStage() == EItemMenuStage::PickMember)
-        {
-                Hint = TEXT("Left / Right: choose ally     Space / A: use     Esc / B: back");
-        }
-        FLinearColor HintColor = FLinearColor(0.7f, 0.7f, 0.7f, 1.0f);
-        DrawMenuText(Hint, HintColor, CenterX, Canvas->SizeY - 50.0f, MenuHintScale);
-}
-float AUnshackledHUD::DrawItemMenuRows(UItemMenuComponent* ItemMenu, float CenterX, float Top)
-{
-        int32 Count = ItemMenu->GetEntryCount();
-        if (Count == 0)
-        {
-                FString EmptyText = TEXT("No items");
-                if (ItemMenu->GetMode() == EItemMenuMode::Artifacts)
-                {
-                        EmptyText = TEXT("No artifacts yet: open chests to find them");
-                }
-                DrawMenuText(EmptyText, FLinearColor(0.6f, 0.6f, 0.6f, 1.0f), CenterX, Top, 1.2f);
-                return Top + ItemMenuRowHeight;
-        }
-        int32 Selected = ItemMenu->GetSelectedIndex();
-        int32 FirstVisible = Selected - (ItemMenuVisibleRows / 2);
-        if (FirstVisible > Count - ItemMenuVisibleRows)
-        {
-                FirstVisible = Count - ItemMenuVisibleRows;
-        }
-        if (FirstVisible < 0)
-        {
-                FirstVisible = 0;
-        }
-        int32 LastVisible = FirstVisible + ItemMenuVisibleRows - 1;
-        if (LastVisible > Count - 1)
-        {
-                LastVisible = Count - 1;
-        }
-        float RowTop = Top;
-        for (int32 i = FirstVisible; i <= LastVisible; i++)
-        {
-                bool bSelected = false;
-                if (i == Selected)
-                {
-                        bSelected = true;
-                }
-                FLinearColor TextColor = FLinearColor::White;
-                if (bSelected)
-                {
-                        FLinearColor HighlightColor = FLinearColor(1.0f, 0.85f, 0.2f, 0.25f);
-                        float HighlightLeft = CenterX - (ItemMenuPanelWidth / 2.0f);
-                        DrawRect(HighlightColor, HighlightLeft, RowTop - 2.0f, ItemMenuPanelWidth, ItemMenuRowHeight - 2.0f);
-                        TextColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-                }
-                DrawMenuText(ItemMenu->GetEntryLabel(i), TextColor, CenterX, RowTop, 1.15f);
-                RowTop = RowTop + ItemMenuRowHeight;
-        }
-        if (LastVisible < Count - 1)
-        {
-                DrawMenuText(TEXT("..."), FLinearColor(0.6f, 0.6f, 0.6f, 1.0f), CenterX, RowTop, 1.0f);
-                RowTop = RowTop + ItemMenuRowHeight;
-        }
-        return RowTop;
-}
-void AUnshackledHUD::DrawItemMemberRow(UItemMenuComponent* ItemMenu, float CenterX, float Top)
-{
-        int32 Count = ItemMenu->GetMemberCount();
-        if (Count == 0)
-        {
-                return;
-        }
-        float BoxWidth = 150.0f;
-        float BoxHeight = 44.0f;
-        float Gap = 12.0f;
-        float TotalWidth = (Count * BoxWidth) + ((Count - 1) * Gap);
-        float Left = CenterX - (TotalWidth / 2.0f);
-        for (int32 i = 0; i < Count; i++)
-        {
-                APartyMemberCharacter* Member = ItemMenu->GetMember(i);
-                if (Member != nullptr)
-                {
-                        float BoxLeft = Left + (i * (BoxWidth + Gap));
-                        FLinearColor BorderColor = FLinearColor(0.25f, 0.25f, 0.25f, 1.0f);
-                        if (i == ItemMenu->GetMemberIndex())
-                        {
-                                BorderColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-                        }
-                        DrawRect(BorderColor, BoxLeft - 3.0f, Top - 3.0f, BoxWidth + 6.0f, BoxHeight + 6.0f);
-                        DrawRect(FLinearColor(0.08f, 0.08f, 0.12f, 0.95f), BoxLeft, Top, BoxWidth, BoxHeight);
-                        FLinearColor NameColor = FLinearColor::White;
-                        if (!ItemMenu->CanPickMember(i))
-                        {
-                                NameColor = FLinearColor(0.45f, 0.45f, 0.45f, 1.0f);
-                        }
-                        DrawText(Member->DisplayName, NameColor, BoxLeft + 6.0f, Top + 4.0f, nullptr, 1.0f);
-                        FString HealthText = TEXT("Down");
-                        if (!Member->Health->IsDead())
-                        {
-                                HealthText = FString::Printf(TEXT("HP %d / %d   MP %d"), FMath::CeilToInt(Member->Health->CurrentHealth), FMath::CeilToInt(Member->Health->MaxHealth), FMath::FloorToInt(Member->Stats->CurrentMana));
-                        }
-                        DrawText(HealthText, NameColor, BoxLeft + 6.0f, Top + 24.0f, nullptr, 0.8f);
-                }
-        }
-}
-void AUnshackledHUD::DrawPartyStats(UItemMenuComponent* ItemMenu, float CenterX, float Top)
-{
-        DrawMenuText(TEXT("Party"), FLinearColor::White, CenterX, Top, 1.2f);
-        float LineTop = Top + 26.0f;
-        for (int32 i = 0; i < ItemMenu->GetMemberCount(); i++)
-        {
-                APartyMemberCharacter* Member = ItemMenu->GetMember(i);
-                if (Member != nullptr)
-                {
-                        int32 HealthNow = FMath::CeilToInt(Member->Health->CurrentHealth);
-                        int32 HealthMax = FMath::CeilToInt(Member->Health->MaxHealth);
-                        int32 ManaNow = FMath::FloorToInt(Member->Stats->CurrentMana);
-                        int32 ManaMax = FMath::CeilToInt(Member->Stats->GetFinal(ECharacterStat::MaxMana));
-                        int32 DamageNow = FMath::RoundToInt(Member->Stats->GetFinal(ECharacterStat::Damage));
-                        int32 DefenseNow = FMath::RoundToInt(Member->Stats->GetFinal(ECharacterStat::Defense));
-                        int32 SpeedNow = FMath::RoundToInt(Member->Stats->GetFinal(ECharacterStat::Speed));
-                        FString Line = FString::Printf(TEXT("%s   HP %d/%d   MP %d/%d   Damage %d   Defense %d   Speed %d"), *Member->DisplayName, HealthNow, HealthMax, ManaNow, ManaMax, DamageNow, DefenseNow, SpeedNow);
-                        DrawMenuText(Line, FLinearColor(0.85f, 0.85f, 0.85f, 1.0f), CenterX, LineTop, 1.0f);
-                        LineTop = LineTop + 22.0f;
-                }
-        }
-}
-void AUnshackledHUD::DrawCharacterInfo()
-{
-        APlayerController* OwningController = GetOwningPlayerController();
-        if (OwningController == nullptr)
-        {
-                return;
-        }
-        UCharacterInfoComponent* Info = OwningController->FindComponentByClass<UCharacterInfoComponent>();
-        if (Info == nullptr)
-        {
-                return;
-        }
-        if (!Info->IsOpen())
-        {
-                return;
-        }
-        FLinearColor BackdropColor = FLinearColor(0.0f, 0.0f, 0.0f, InfoBackdropAlpha);
-        DrawRect(BackdropColor, 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
-        float CenterX = Canvas->SizeX / 2.0f;
-        float Top = Canvas->SizeY * InfoTopFraction;
-        DrawInfoTabs(Info, CenterX, Top);
-        float PanelWidth = InfoPanelMaxWidth;
-        if (PanelWidth > Canvas->SizeX - 60.0f)
-        {
-                PanelWidth = Canvas->SizeX - 60.0f;
-        }
-        float PanelLeft = CenterX - (PanelWidth / 2.0f);
-        float BodyTop = Top + 56.0f;
-        float ListTop = DrawInfoMemberHeader(Info, PanelLeft, BodyTop);
-        if (Info->GetEntryCount() == 0)
-        {
-                FLinearColor EmptyColor = FLinearColor(0.6f, 0.6f, 0.6f, 1.0f);
-                DrawMenuText(TEXT("No info for this character yet (import DT_CharacterInfo)"), EmptyColor, CenterX, ListTop + 20.0f, 1.2f);
-        }
-        else
-        {
-                DrawInfoList(Info, PanelLeft, ListTop);
-                float DetailsLeft = PanelLeft + InfoListWidth + 30.0f;
-                float DetailsWidth = PanelWidth - InfoListWidth - 30.0f;
-                DrawInfoDetails(Info, DetailsLeft, BodyTop, DetailsWidth);
-        }
-        FString Hint = TEXT("Left / Right: character     Up / Down: ability     Esc / B or R: close");
-        if (Info->IsFromArtifacts())
-        {
-                Hint = TEXT("Left / Right: character or artifacts     Up / Down: ability     Esc / B: back to artifacts     R: close");
-        }
-        FLinearColor HintColor = FLinearColor(0.7f, 0.7f, 0.7f, 1.0f);
-        DrawMenuText(Hint, HintColor, CenterX, Canvas->SizeY - 50.0f, MenuHintScale);
-}
-void AUnshackledHUD::DrawInfoTabs(UCharacterInfoComponent* Info, float CenterX, float Top)
-{
-        int32 MemberCount = Info->GetMemberCount();
-        int32 TabCount = MemberCount;
-        int32 FirstMemberTab = 0;
-        if (Info->IsFromArtifacts())
-        {
-                TabCount = MemberCount + 1;
-                FirstMemberTab = 1;
-        }
-        if (TabCount == 0)
-        {
-                return;
-        }
-        float TabWidth = 150.0f;
-        float TabHeight = 32.0f;
-        float Gap = 10.0f;
-        float TotalWidth = (TabCount * TabWidth) + ((TabCount - 1) * Gap);
-        float Left = CenterX - (TotalWidth / 2.0f);
-        for (int32 Tab = 0; Tab < TabCount; Tab++)
-        {
-                float TabLeft = Left + (Tab * (TabWidth + Gap));
-                FString Label = TEXT("Artifacts");
-                bool bSelected = false;
-                int32 MemberSlot = Tab - FirstMemberTab;
-                if (MemberSlot >= 0)
-                {
-                        APartyMemberCharacter* Member = Info->GetMember(MemberSlot);
-                        if (Member != nullptr)
-                        {
-                                Label = Member->DisplayName;
-                        }
-                        if (MemberSlot == Info->GetMemberIndex())
-                        {
-                                bSelected = true;
-                        }
-                }
-                FLinearColor BorderColor = FLinearColor(0.3f, 0.3f, 0.3f, 1.0f);
-                FLinearColor TextColor = FLinearColor(0.7f, 0.7f, 0.7f, 1.0f);
-                if (bSelected)
-                {
-                        BorderColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-                        TextColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-                }
-                DrawRect(BorderColor, TabLeft - 2.0f, Top - 2.0f, TabWidth + 4.0f, TabHeight + 4.0f);
-                DrawRect(FLinearColor(0.08f, 0.08f, 0.12f, 1.0f), TabLeft, Top, TabWidth, TabHeight);
-                DrawMenuText(Label, TextColor, TabLeft + (TabWidth / 2.0f), Top + 5.0f, 1.1f);
-        }
-}
-float AUnshackledHUD::DrawInfoMemberHeader(UCharacterInfoComponent* Info, float Left, float Top)
-{
-        APartyMemberCharacter* Member = Info->GetMember(Info->GetMemberIndex());
-        if (Member == nullptr)
-        {
-                return Top;
-        }
-        float TextLeft = Left;
-        if (Member->Portrait != nullptr)
-        {
-                DrawTexture(Member->Portrait, Left, Top, InfoPortraitSize, InfoPortraitSize, 0.0f, 0.0f, 1.0f, 1.0f);
-                TextLeft = Left + InfoPortraitSize + 12.0f;
-        }
-        DrawInfoText(Member->DisplayName, FLinearColor::White, TextLeft, Top, 1.4f);
-        int32 HealthNow = FMath::CeilToInt(Member->Health->CurrentHealth);
-        int32 HealthMax = FMath::CeilToInt(Member->Health->MaxHealth);
-        int32 ManaNow = FMath::FloorToInt(Member->Stats->CurrentMana);
-        int32 ManaMax = FMath::CeilToInt(Member->Stats->GetFinal(ECharacterStat::MaxMana));
-        int32 DamageNow = FMath::RoundToInt(Member->Stats->GetFinal(ECharacterStat::Damage));
-        int32 DefenseNow = FMath::RoundToInt(Member->Stats->GetFinal(ECharacterStat::Defense));
-        FLinearColor StatColor = FLinearColor(0.85f, 0.85f, 0.85f, 1.0f);
-        float LineTop = Top + GetLineHeight(1.4f);
-        DrawInfoText(FString::Printf(TEXT("HP %d / %d"), HealthNow, HealthMax), StatColor, TextLeft, LineTop, 0.95f);
-        LineTop = LineTop + GetLineHeight(0.95f);
-        DrawInfoText(FString::Printf(TEXT("MP %d / %d"), ManaNow, ManaMax), StatColor, TextLeft, LineTop, 0.95f);
-        LineTop = LineTop + GetLineHeight(0.95f);
-        DrawInfoText(FString::Printf(TEXT("Damage %d   Defense %d"), DamageNow, DefenseNow), StatColor, TextLeft, LineTop, 0.95f);
-        LineTop = LineTop + GetLineHeight(0.95f);
-        float HeaderBottom = LineTop;
-        if (Member->Portrait != nullptr)
-        {
-                if (Top + InfoPortraitSize > HeaderBottom)
-                {
-                        HeaderBottom = Top + InfoPortraitSize;
-                }
-        }
-        return HeaderBottom + 16.0f;
-}
-void AUnshackledHUD::DrawInfoList(UCharacterInfoComponent* Info, float Left, float Top)
-{
-        int32 Count = Info->GetEntryCount();
-        int32 Selected = Info->GetEntryIndex();
-        int32 FirstVisible = Selected - (InfoVisibleRows / 2);
-        if (FirstVisible > Count - InfoVisibleRows)
-        {
-                FirstVisible = Count - InfoVisibleRows;
-        }
-        if (FirstVisible < 0)
-        {
-                FirstVisible = 0;
-        }
-        int32 LastVisible = FirstVisible + InfoVisibleRows - 1;
-        if (LastVisible > Count - 1)
-        {
-                LastVisible = Count - 1;
-        }
-        FLinearColor MoreColor = FLinearColor(0.6f, 0.6f, 0.6f, 1.0f);
-        float RowTop = Top;
-        if (FirstVisible > 0)
-        {
-                DrawInfoText(TEXT("..."), MoreColor, Left + 14.0f, RowTop, 1.0f);
-                RowTop = RowTop + InfoRowHeight;
-        }
-        for (int32 i = FirstVisible; i <= LastVisible; i++)
-        {
-                bool bTurnBased = Info->IsEntryTurnBased(i);
-                bool bNewSection = false;
-                if (i == FirstVisible)
-                {
-                        bNewSection = true;
-                }
-                else
-                {
-                        if (Info->IsEntryTurnBased(i - 1) != bTurnBased)
-                        {
-                                bNewSection = true;
-                        }
-                }
-                if (bNewSection)
-                {
-                        DrawInfoText(GetInfoSectionName(bTurnBased), GetInfoSectionColor(bTurnBased), Left, RowTop, 1.0f);
-                        RowTop = RowTop + InfoRowHeight;
-                }
-                FLinearColor TextColor = FLinearColor::White;
-                if (i == Selected)
-                {
-                        FLinearColor HighlightColor = FLinearColor(1.0f, 0.85f, 0.2f, 0.25f);
-                        DrawRect(HighlightColor, Left, RowTop - 2.0f, InfoListWidth, InfoRowHeight - 2.0f);
-                        TextColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-                }
-                DrawInfoText(Info->GetEntryTitle(i), TextColor, Left + 14.0f, RowTop, 1.05f);
-                RowTop = RowTop + InfoRowHeight;
-        }
-        if (LastVisible < Count - 1)
-        {
-                DrawInfoText(TEXT("..."), MoreColor, Left + 14.0f, RowTop, 1.0f);
-        }
-}
-void AUnshackledHUD::DrawInfoDetails(UCharacterInfoComponent* Info, float Left, float Top, float Width)
-{
-        int32 Selected = Info->GetEntryIndex();
-        bool bTurnBased = Info->IsEntryTurnBased(Selected);
-        float LineTop = Top;
-        DrawInfoText(GetInfoSectionName(bTurnBased), GetInfoSectionColor(bTurnBased), Left, LineTop, 1.0f);
-        LineTop = LineTop + GetLineHeight(1.0f);
-        FLinearColor TitleColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
-        DrawInfoText(Info->GetEntryTitle(Selected), TitleColor, Left, LineTop, 1.5f);
-        LineTop = LineTop + GetLineHeight(1.5f);
-        FString CostText = Info->GetSelectedCostText();
-        if (!CostText.IsEmpty())
-        {
-                FLinearColor CostColor = FLinearColor(0.6f, 0.9f, 1.0f, 1.0f);
-                DrawInfoText(CostText, CostColor, Left, LineTop, 1.0f);
-                LineTop = LineTop + GetLineHeight(1.0f);
-        }
-        LineTop = LineTop + 8.0f;
-        TArray<FString> Lines = WrapParagraphs(Info->GetSelectedText(), Width, InfoTextScale);
-        float LineHeight = GetLineHeight(InfoTextScale);
-        for (int32 i = 0; i < Lines.Num(); i++)
-        {
-                DrawInfoText(Lines[i], FLinearColor::White, Left, LineTop, InfoTextScale);
-                LineTop = LineTop + LineHeight;
-        }
-}
-void AUnshackledHUD::DrawInfoText(FString Text, FLinearColor Color, float Left, float Top, float Scale)
-{
-        if (Text.IsEmpty())
-        {
-                return;
-        }
-        DrawText(Text, FLinearColor::Black, Left + 2.0f, Top + 2.0f, nullptr, Scale);
-        DrawText(Text, Color, Left, Top, nullptr, Scale);
-}
-FString AUnshackledHUD::GetInfoSectionName(bool bTurnBased)
-{
-        if (bTurnBased)
-        {
-                return TEXT("TURN-BASED (boss battles)");
-        }
-        return TEXT("OVERWORLD");
-}
-FLinearColor AUnshackledHUD::GetInfoSectionColor(bool bTurnBased)
-{
-        if (bTurnBased)
-        {
-                return FLinearColor(1.0f, 0.65f, 0.35f, 1.0f);
-        }
-        return FLinearColor(0.55f, 0.8f, 1.0f, 1.0f);
 }

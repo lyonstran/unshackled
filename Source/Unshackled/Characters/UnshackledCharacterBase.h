@@ -20,6 +20,9 @@ public:
         void UseSpecial(FVector AimDirection);
         void UseUltimate(FVector AimDirection);
         FVector GetFacingDirection() const;
+        float GetDashCooldownFraction() const;
+        float GetSpecialCooldownFraction() const;
+        float GetUltimateCooldownFraction() const;
         float GetDistanceToWall(FVector StartLocation, FVector EndLocation);
         bool HasWallBetween(FVector StartLocation, FVector EndLocation);
         FVector GetWallSafeLocation(FVector StartLocation, FVector DesiredLocation);
@@ -121,6 +124,7 @@ protected:
         void ReflectDamage(float DamageTaken, AUnshackledCharacterBase* Attacker);
         void CheckForDeath(AUnshackledCharacterBase* Attacker);
         bool TryPayMana(float ManaCost);
+        float GetTimerFractionLeft(FTimerHandle Handle) const;
         void ShowNotEnoughMana();
         FVector CleanAimDirection(FVector AimDirection);
         FVector FacingDirection = FVector(0.0f, 1.0f, 0.0f);

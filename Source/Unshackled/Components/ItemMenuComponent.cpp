@@ -222,6 +222,17 @@ void UItemMenuComponent::HandleNavigate(FVector2D Axis)
 				StepMember(-1);
 			}
 		}
+		else
+		{
+			if (Axis.Y > 0.0f)
+			{
+				StepMember(-1);
+			}
+			else
+			{
+				StepMember(1);
+			}
+		}
 		return;
 	}
 	if (AbsX > AbsY)
@@ -512,12 +523,16 @@ void UItemMenuComponent::FinishUse(FName ItemId, FString TargetText)
 	UUnshackledGameInstance* GameInstanceRef = GetUnshackledGameInstance();
 	FString ItemName = GameInstanceRef->GetItemName(ItemId);
 	GameInstanceRef->ConsumeItem(ItemId);
+	FString UsedText = FString::Printf(TEXT("Used %s on %s"), *ItemName, *TargetText);
 	AUnshackledHUD* Hud = AUnshackledHUD::FindPlayerHUD(this);
 	if (Hud != nullptr)
 	{
-		Hud->AddMessage(FString::Printf(TEXT("Used %s on %s"), *ItemName, *TargetText), FLinearColor(0.6f, 1.0f, 0.6f, 1.0f), 3.0f);
+		Hud->AddMessage(UsedText, FLinearColor(0.6f, 1.0f, 0.6f, 1.0f), 3.0f);
 	}
-	CloseMenu();
+	Stage = EItemMenuStage::PickEntry;
+	BuildEntries();
+	BuildMembers();
+	StatusText = UsedText;
 }
 int32 UItemMenuComponent::GetEntryCount() const
 {

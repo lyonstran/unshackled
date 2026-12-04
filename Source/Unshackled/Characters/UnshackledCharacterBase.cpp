@@ -108,6 +108,33 @@ float AUnshackledCharacterBase::GetCooldownScale() const
 {
         return 1.0f;
 }
+float AUnshackledCharacterBase::GetTimerFractionLeft(FTimerHandle Handle) const
+{
+        float TimeLeft = GetWorldTimerManager().GetTimerRemaining(Handle);
+        if (TimeLeft <= 0.0f)
+        {
+                return 0.0f;
+        }
+        float TimePassed = GetWorldTimerManager().GetTimerElapsed(Handle);
+        float TotalTime = TimeLeft + TimePassed;
+        if (TotalTime <= 0.0f)
+        {
+                return 0.0f;
+        }
+        return TimeLeft / TotalTime;
+}
+float AUnshackledCharacterBase::GetDashCooldownFraction() const
+{
+        return GetTimerFractionLeft(DashCooldownTimer);
+}
+float AUnshackledCharacterBase::GetSpecialCooldownFraction() const
+{
+        return GetTimerFractionLeft(SpecialCooldownTimer);
+}
+float AUnshackledCharacterBase::GetUltimateCooldownFraction() const
+{
+        return GetTimerFractionLeft(UltimateCooldownTimer);
+}
 void AUnshackledCharacterBase::Tick(float DeltaTime)
 {
         Super::Tick(DeltaTime);

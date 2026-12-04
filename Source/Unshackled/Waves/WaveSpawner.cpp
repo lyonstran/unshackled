@@ -36,6 +36,23 @@ bool AWaveSpawner::IsFloorCleared() const
 {
       return State == EWaveState::FloorCleared;
 }
+int32 AWaveSpawner::GetCurrentWave() const
+{
+      return CurrentWave;
+}
+int32 AWaveSpawner::GetTotalWaves()
+{
+      if (TotalWaves < 0)
+      {
+              int32 Count = 0;
+              while (WaveExists(Count + 1))
+              {
+                      Count = Count + 1;
+              }
+              TotalWaves = Count;
+      }
+      return TotalWaves;
+}
 void AWaveSpawner::Tick(float DeltaTime)
 {
       Super::Tick(DeltaTime);

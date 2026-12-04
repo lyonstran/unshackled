@@ -29,7 +29,7 @@ public:
         UPROPERTY(EditAnywhere, Category = "Switch Menu")
         float CardGap = 14.0f;
         UPROPERTY(EditAnywhere, Category = "Switch Menu")
-        float MenuBottomMargin = 40.0f;
+        float MenuBottomMargin = 175.0f;
         UPROPERTY(EditAnywhere, Category = "Switch Menu")
         float CardBorder = 4.0f;
         UPROPERTY(EditAnywhere, Category = "Banner")
@@ -51,17 +51,15 @@ public:
         UPROPERTY(EditAnywhere, Category = "Messages")
         float MessageLeftMargin = 24.0f;
         UPROPERTY(EditAnywhere, Category = "Messages")
-        float MessageTopMargin = 120.0f;
+        float MessageTopMargin = 72.0f;
         UPROPERTY(EditAnywhere, Category = "Messages")
         float MessageLineHeight = 22.0f;
         UPROPERTY(EditAnywhere, Category = "Messages")
         float MessageFadeTime = 0.5f;
         UPROPERTY(EditAnywhere, Category = "Retribution")
-        float RetributionStepWidth = 110.0f;
+        float RetributionPortraitSize = 50.0f;
         UPROPERTY(EditAnywhere, Category = "Retribution")
-        float RetributionStepHeight = 28.0f;
-        UPROPERTY(EditAnywhere, Category = "Retribution")
-        float RetributionStepGap = 8.0f;
+        float RetributionLinkLength = 26.0f;
         UPROPERTY(EditAnywhere, Category = "Retribution")
         float RetributionRightMargin = 24.0f;
         UPROPERTY(EditAnywhere, Category = "Retribution")
@@ -81,13 +79,59 @@ public:
         UPROPERTY(EditAnywhere, Category = "Game Menu")
         float MenuBackdropAlpha = 0.65f;
         UPROPERTY(EditAnywhere, Category = "Item Menu")
-        float ItemMenuTopFraction = 0.12f;
+        float ItemMenuTopFraction = 0.1f;
         UPROPERTY(EditAnywhere, Category = "Item Menu")
-        float ItemMenuRowHeight = 26.0f;
-        UPROPERTY(EditAnywhere, Category = "Item Menu")
-        int32 ItemMenuVisibleRows = 12;
+        float ItemMenuRowHeight = 28.0f;
         UPROPERTY(EditAnywhere, Category = "Item Menu")
         float ItemMenuPanelWidth = 420.0f;
+        UPROPERTY(EditAnywhere, Category = "Item Menu")
+        float ItemSidePanelWidth = 460.0f;
+        UPROPERTY(EditAnywhere, Category = "Item Menu")
+        float ItemMenuGap = 40.0f;
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiPanelColor = FLinearColor(0.86f, 0.86f, 0.86f, 0.95f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiBorderColor = FLinearColor(0.04f, 0.04f, 0.04f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiTextColor = FLinearColor(0.08f, 0.08f, 0.08f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiMutedTextColor = FLinearColor(0.42f, 0.42f, 0.42f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiHighlightColor = FLinearColor(1.0f, 0.75f, 0.1f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiSelectedFillColor = FLinearColor(1.0f, 0.9f, 0.55f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiBarBackColor = FLinearColor(0.55f, 0.55f, 0.55f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiHealthColor = FLinearColor(0.3f, 0.72f, 0.32f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiManaColor = FLinearColor(0.3f, 0.52f, 0.95f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        FLinearColor UiDownColor = FLinearColor(0.75f, 0.12f, 0.12f, 1.0f);
+        UPROPERTY(EditAnywhere, Category = "UI Style")
+        float UiBorderThickness = 3.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        bool bShowPartyWorldBars = false;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float WavePanelLeft = 16.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float WavePanelTop = 14.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float PartyPanelTop = 210.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float PartyPanelWidth = 230.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float PartyRowHeight = 56.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float BottomPanelWidth = 560.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float BottomPanelHeight = 132.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float BottomPanelMargin = 10.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float BottomPortraitSize = 104.0f;
+        UPROPERTY(EditAnywhere, Category = "Overworld UI")
+        float KeyHintWidth = 100.0f;
         UPROPERTY(EditAnywhere, Category = "Character Info")
         float InfoTopFraction = 0.06f;
         UPROPERTY(EditAnywhere, Category = "Character Info")
@@ -137,16 +181,38 @@ protected:
         TArray<FString> WrapText(FString Text, float MaxWidth, float Scale);
         float GetLineHeight(float Scale);
         void DrawGameMenu();
+        void DrawBox(FLinearColor BorderColor, FLinearColor FillColor, float Left, float Top, float Width, float Height);
+        void DrawPanel(float Left, float Top, float Width, float Height);
+        void DrawPanelText(FString Text, FLinearColor Color, float Left, float Top, float Scale);
+        void DrawPanelTextCentered(FString Text, FLinearColor Color, float CenterX, float Top, float Scale);
+        void DrawShadowedText(FString Text, FLinearColor Color, float Left, float Top, float Scale);
+        void DrawResourceBar(float Left, float Top, float Width, float Height, float Current, float Max, FLinearColor FillColor, bool bShowNumbers);
+        void DrawPortraitBox(class UTexture2D* Portrait, float Left, float Top, float Size, FLinearColor BorderColor);
+        float DrawTextPanel(FString Title, TArray<FString> Bullets, float Left, float Top, float Width, float MinHeight);
+        void DrawScreenHint(FString Hint, FString Status);
+        FString GetMemberStatusText(class APartyMemberCharacter* Member);
+        FLinearColor GetMemberStatusColor(class APartyMemberCharacter* Member);
+        bool ShouldDrawWorldBars(class AUnshackledCharacterBase* Character);
+        void DrawOverworldPanels();
+        void DrawWavePanel();
+        void DrawPartyPanel(class AUnshackledPlayerController* MyController);
+        void DrawPartyPanelRow(class APartyMemberCharacter* Member, float Left, float Top, float Width, bool bLeader);
+        void DrawLeaderPanel(class APartyMemberCharacter* Leader);
+        void DrawAbilityBox(FString KeyLabel, float Left, float Top, float Width, float Height, float CooldownFraction, bool bEnoughMana);
+        void DrawKeyHint(FString KeyLabel, FString Caption, float Left, float Top);
+        void DrawRetributionBar(class AUnshackledPlayerController* MyController);
         void DrawItemMenu();
-        float DrawItemMenuRows(class UItemMenuComponent* ItemMenu, float CenterX, float Top);
-        void DrawItemMemberRow(class UItemMenuComponent* ItemMenu, float CenterX, float Top);
-        void DrawPartyStats(class UItemMenuComponent* ItemMenu, float CenterX, float Top);
+        void DrawItemView(class UItemMenuComponent* ItemMenu);
+        void DrawArtifactView(class UItemMenuComponent* ItemMenu);
+        void DrawEntryRows(class UItemMenuComponent* ItemMenu, float Left, float Top, float Width, float Height);
+        void DrawItemPartyPanel(class UItemMenuComponent* ItemMenu, float Left, float Top, float Width);
+        TArray<FString> GetEquippedArtifactNames();
+        TArray<FString> GetEquippedArtifactEffects();
         void DrawCharacterInfo();
         void DrawInfoTabs(class UCharacterInfoComponent* Info, float CenterX, float Top);
-        float DrawInfoMemberHeader(class UCharacterInfoComponent* Info, float Left, float Top);
-        void DrawInfoList(class UCharacterInfoComponent* Info, float Left, float Top);
+        float DrawInfoMemberHeader(class UCharacterInfoComponent* Info, float Left, float Top, float Width);
+        void DrawInfoList(class UCharacterInfoComponent* Info, float Left, float Top, float Width, float Bottom);
         void DrawInfoDetails(class UCharacterInfoComponent* Info, float Left, float Top, float Width);
-        void DrawInfoText(FString Text, FLinearColor Color, float Left, float Top, float Scale);
         FString GetInfoSectionName(bool bTurnBased);
         FLinearColor GetInfoSectionColor(bool bTurnBased);
         void DrawMenuRows(class UGameMenuComponent* GameMenu, float CenterX, float Top);
@@ -157,7 +223,6 @@ protected:
         void DrawManaBar(class AUnshackledCharacterBase* Character);
         void DrawGroundedTag(class APartyMemberCharacter* Member);
         void DrawSwitchMenu();
-        void DrawRetributionTracker();
         void DrawBanner();
         void DrawPrompt();
         void DrawMessages();
