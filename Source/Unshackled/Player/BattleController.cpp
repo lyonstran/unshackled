@@ -1,5 +1,6 @@
 #include "Player/BattleController.h"
 #include "Battle/TurnBattleManager.h"
+#include "Characters/PartyMemberCharacter.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EngineUtils.h"
@@ -8,6 +9,7 @@ ABattleController::ABattleController()
 	bShowMouseCursor = false;
 	GameMenu = CreateDefaultSubobject<UGameMenuComponent>(TEXT("GameMenu"));
 	Dialogue = CreateDefaultSubobject<UDialogueComponent>(TEXT("Dialogue"));
+	CharacterInfo = CreateDefaultSubobject<UCharacterInfoComponent>(TEXT("CharacterInfo"));
 }
 void ABattleController::BeginPlay()
 {
@@ -43,6 +45,10 @@ void ABattleController::SetupInputComponent()
 	{
 		Input->BindAction(PauseAction, ETriggerEvent::Started, this, &ABattleController::TogglePause);
 	}
+	if (InfoAction != nullptr)
+	{
+		Input->BindAction(InfoAction, ETriggerEvent::Started, this, &ABattleController::ToggleCharacterInfo);
+	}
 }
 ATurnBattleManager* ABattleController::FindManager() const
 {
@@ -68,6 +74,14 @@ bool ABattleController::IsDialoguePlaying() const
 		return false;
 	}
 	return Dialogue->IsPlaying();
+}
+bool ABattleController::IsCharacterInfoOpen() const
+{
+	if (CharacterInfo == nullptr)
+	{
+		return false;
+	}
+	return CharacterInfo->IsOpen();
 }
 bool ABattleController::CanManagerGoBack(ATurnBattleManager* Manager) const
 {
@@ -96,6 +110,11 @@ void ABattleController::Navigate(const FInputActionValue& Value)
 	if (IsGameMenuOpen())
 	{
 		GameMenu->HandleNavigate(Axis);
+		return;
+	}
+	if (IsCharacterInfoOpen())
+	{
+		CharacterInfo->HandleNavigate(Axis);
 		return;
 	}
 	float AbsX = FMath::Abs(Axis.X);
@@ -154,6 +173,10 @@ void ABattleController::NavigateReleased(const FInputActionValue& Value)
 	{
 		Dialogue->HandleNavigateReleased();
 	}
+	if (CharacterInfo != nullptr)
+	{
+		CharacterInfo->HandleNavigateReleased();
+	}
 }
 void ABattleController::Confirm(const FInputActionValue& Value)
 {
@@ -165,6 +188,10 @@ void ABattleController::Confirm(const FInputActionValue& Value)
 	if (IsGameMenuOpen())
 	{
 		GameMenu->Confirm();
+		return;
+	}
+	if (IsCharacterInfoOpen())
+	{
 		return;
 	}
 	ATurnBattleManager* Manager = FindManager();
@@ -185,6 +212,11 @@ void ABattleController::Back(const FInputActionValue& Value)
 		GameMenu->Back();
 		return;
 	}
+	if (IsCharacterInfoOpen())
+	{
+		CharacterInfo->Back();
+		return;
+	}
 	ATurnBattleManager* Manager = FindManager();
 	if (CanManagerGoBack(Manager))
 	{
@@ -202,8 +234,61 @@ void ABattleController::TogglePause(const FInputActionValue& Value)
 	{
 		return;
 	}
+	if (IsCharacterInfoOpen())
+	{
+		CharacterInfo->Close();
+		return;
+	}
 	if (GameMenu != nullptr)
 	{
 		GameMenu->TogglePauseMenu();
 	}
+}
+void ABattleController::ToggleCharacterInfo(const FInputActionValue& Value)
+{
+	if (CharacterInfo == nullptr)
+	{
+		return;
+	}
+	if (IsDialoguePlaying())
+	{
+		return;
+	}
+	if (IsGameMenuOpen())
+	{
+		return;
+	}
+	if (CharacterInfo->IsOpen())
+	{
+		CharacterInfo->Close();
+		return;
+	}
+	ATurnBattleManager* Manager = FindManager();
+	if (Manager == nullptr)
+	{
+		return;
+	}
+	if (Manager->IsIntroPlaying())
+	{
+		return;
+	}
+	TArray<APartyMemberCharacter*> BattleMembers;
+	int32 StartIndex = 0;
+	for (int32 i = 0; i < Manager->GetPartyCount(); i++)
+	{
+		APartyMemberCharacter* Member = Manager->GetPartyMember(i);
+		if (Member != nullptr)
+		{
+			if (i == Manager->GetMenuMemberIndex())
+			{
+				StartIndex = BattleMembers.Num();
+			}
+			BattleMembers.Add(Member);
+		}
+	}
+	if (BattleMembers.Num() == 0)
+	{
+		return;
+	}
+	CharacterInfo->Open(BattleMembers, StartIndex, true, false);
 }

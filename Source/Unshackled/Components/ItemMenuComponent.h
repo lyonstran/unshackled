@@ -45,6 +45,7 @@ public:
 	APartyMemberCharacter* GetMember(int32 Index) const;
 	int32 GetMemberIndex() const;
 	bool CanPickMember(int32 Index) const;
+	void ReturnFromCharacterPages(bool bNavigationHeld);
 private:
 	bool bOpen = false;
 	bool bNavigateLatched = false;
@@ -66,6 +67,7 @@ private:
 	void ConfirmEntry();
 	void ConfirmMember();
 	void ToggleSelectedArtifact();
+	void OpenCharacterPages(int32 Direction);
 	void StartMemberPick();
 	void UseOnWholeParty(FName ItemId);
 	void UseOnMember(FName ItemId, APartyMemberCharacter* Member);

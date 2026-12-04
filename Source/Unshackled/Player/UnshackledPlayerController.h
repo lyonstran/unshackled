@@ -8,6 +8,7 @@
 #include "Components/RetributionComponent.h"
 #include "Components/GameMenuComponent.h"
 #include "Components/ItemMenuComponent.h"
+#include "Components/CharacterInfoComponent.h"
 #include "Components/ArtifactPulseComponent.h"
 #include "Components/DialogueComponent.h"
 #include "Camera/CameraComponent.h"
@@ -30,6 +31,8 @@ public:
         UGameMenuComponent* GameMenu;
         UPROPERTY(VisibleAnywhere, Category = "Menu")
         UItemMenuComponent* ItemMenu;
+        UPROPERTY(VisibleAnywhere, Category = "Menu")
+        UCharacterInfoComponent* CharacterInfo;
         UPROPERTY(VisibleAnywhere, Category = "Items")
         UArtifactPulseComponent* ArtifactPulse;
         UPROPERTY(VisibleAnywhere, Category = "Menu")
@@ -109,6 +112,7 @@ protected:
         void BindMenuInput(class UEnhancedInputComponent* Input);
         bool IsGameMenuOpen() const;
         bool IsItemMenuOpen() const;
+        bool IsCharacterInfoOpen() const;
         void ToggleItemMenu();
         void ToggleArtifactMenu();
         void TogglePause();

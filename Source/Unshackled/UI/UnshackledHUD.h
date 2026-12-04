@@ -88,6 +88,22 @@ public:
         int32 ItemMenuVisibleRows = 12;
         UPROPERTY(EditAnywhere, Category = "Item Menu")
         float ItemMenuPanelWidth = 420.0f;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        float InfoTopFraction = 0.06f;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        float InfoPanelMaxWidth = 1100.0f;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        float InfoListWidth = 300.0f;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        float InfoRowHeight = 24.0f;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        int32 InfoVisibleRows = 14;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        float InfoTextScale = 1.1f;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        float InfoPortraitSize = 96.0f;
+        UPROPERTY(EditAnywhere, Category = "Character Info")
+        float InfoBackdropAlpha = 0.88f;
         UPROPERTY(EditAnywhere, Category = "Dialogue")
         float DialogueMargin = 40.0f;
         UPROPERTY(EditAnywhere, Category = "Dialogue")
@@ -125,6 +141,14 @@ protected:
         float DrawItemMenuRows(class UItemMenuComponent* ItemMenu, float CenterX, float Top);
         void DrawItemMemberRow(class UItemMenuComponent* ItemMenu, float CenterX, float Top);
         void DrawPartyStats(class UItemMenuComponent* ItemMenu, float CenterX, float Top);
+        void DrawCharacterInfo();
+        void DrawInfoTabs(class UCharacterInfoComponent* Info, float CenterX, float Top);
+        float DrawInfoMemberHeader(class UCharacterInfoComponent* Info, float Left, float Top);
+        void DrawInfoList(class UCharacterInfoComponent* Info, float Left, float Top);
+        void DrawInfoDetails(class UCharacterInfoComponent* Info, float Left, float Top, float Width);
+        void DrawInfoText(FString Text, FLinearColor Color, float Left, float Top, float Scale);
+        FString GetInfoSectionName(bool bTurnBased);
+        FLinearColor GetInfoSectionColor(bool bTurnBased);
         void DrawMenuRows(class UGameMenuComponent* GameMenu, float CenterX, float Top);
         void DrawConfirmRows(class UGameMenuComponent* GameMenu, float CenterX, float Top);
         void DrawMenuRow(FString Label, float CenterX, float Top, bool bSelected, bool bEnabled);

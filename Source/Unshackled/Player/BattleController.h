@@ -6,6 +6,7 @@
 #include "InputActionValue.h"
 #include "Components/GameMenuComponent.h"
 #include "Components/DialogueComponent.h"
+#include "Components/CharacterInfoComponent.h"
 #include "BattleController.generated.h"
 class ATurnBattleManager;
 UCLASS()
@@ -18,6 +19,8 @@ public:
 	UGameMenuComponent* GameMenu;
 	UPROPERTY(VisibleAnywhere, Category = "Menu")
 	UDialogueComponent* Dialogue;
+	UPROPERTY(VisibleAnywhere, Category = "Menu")
+	UCharacterInfoComponent* CharacterInfo;
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputMappingContext* MappingContext;
 	UPROPERTY(EditAnywhere, Category = "Input")
@@ -28,6 +31,8 @@ public:
 	UInputAction* BackAction;
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* PauseAction;
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* InfoAction;
 	UPROPERTY(EditAnywhere, Category = "Input")
 	float PressThreshold = 0.5f;
 	UPROPERTY(EditAnywhere, Category = "Input")
@@ -40,10 +45,12 @@ private:
 	ATurnBattleManager* FindManager() const;
 	bool IsGameMenuOpen() const;
 	bool IsDialoguePlaying() const;
+	bool IsCharacterInfoOpen() const;
 	bool CanManagerGoBack(ATurnBattleManager* Manager) const;
 	void Navigate(const FInputActionValue& Value);
 	void NavigateReleased(const FInputActionValue& Value);
 	void Confirm(const FInputActionValue& Value);
 	void Back(const FInputActionValue& Value);
 	void TogglePause(const FInputActionValue& Value);
+	void ToggleCharacterInfo(const FInputActionValue& Value);
 };

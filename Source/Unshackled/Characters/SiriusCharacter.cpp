@@ -8,6 +8,7 @@
 ASiriusCharacter::ASiriusCharacter()
 {
         StatsRowName = FName("Sirius");
+        DisplayName = TEXT("Sirius");
 }
 void ASiriusCharacter::Tick(float DeltaTime)
 {

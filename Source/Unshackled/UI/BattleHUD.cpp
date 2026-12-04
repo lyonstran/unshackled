@@ -381,10 +381,10 @@ void ABattleHUD::DrawHintText(ATurnBattleManager* Manager)
 	{
 		return;
 	}
-	FString Hint = TEXT("Left / Right: choose member     Space: select");
+	FString Hint = TEXT("Left / Right: choose member     Space: select     R: character info");
 	if (Manager->GetMenuStage() == EBattleMenuStage::PickAction)
 	{
-		Hint = TEXT("Up / Down: choose action     Space: confirm     Esc: back");
+		Hint = TEXT("Up / Down: choose action     Space: confirm     Esc: back     R: character info");
 	}
 	if (Manager->GetMenuStage() == EBattleMenuStage::PickTarget)
 	{

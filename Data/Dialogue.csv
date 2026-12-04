@@ -4,7 +4,7 @@ F1_Start_01,F1_Start,Line,Sirius,"The riot, it's started, but I don't think it's
 F1_Start_02,F1_Start,Line,Sirius,"But this damn place is rotten to its core. But, will this really help me find the answers I want? Who I really am?",,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Sirius.Portrait_Sirius,,
 F1_Start_03,F1_Start,Tutorial,Moving,Move with WASD or the left stick. Aim with the mouse or the right stick.,,,,,,,,,,
 F1_Start_04,F1_Start,Tutorial,Fighting,"X: basic attack. C: special skill. V: ultimate. Shift: dash, which makes you immune to damage for a moment.",,,,,,,,,,
-F1_Start_05,F1_Start,Tutorial,The floor,"Clear every wave to unlock the exit. Q opens your items, R your artifacts, and Esc pauses the game.",,,,,,,,,,
+F1_Start_05,F1_Start,Tutorial,The floor,"Clear every wave to unlock the exit. Q opens your items and R your artifacts; press Left or Right there to read every ability. Esc pauses the game.",,,,,,,,,,
 F1_Recruit_01,F1_Recruit,Line,???,Looks like you could use a hand.,,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Unknown.Portrait_Unknown,,
 F1_Recruit_02,F1_Recruit,Line,Sirius,Who are you?,,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Sirius.Portrait_Sirius,,
 F1_Recruit_03,F1_Recruit,Line,???,Mal'Kholm. I've long awaited someone with as much passion as you to bring back with me to the revolutionaries.,,,,,,,,/Game/Art/Sprites/Portraits/Portrait_Unknown.Portrait_Unknown,,

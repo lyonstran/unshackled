@@ -10,6 +10,7 @@ AUnshackledPlayerController::AUnshackledPlayerController()
         Retribution = CreateDefaultSubobject<URetributionComponent>(TEXT("Retribution"));
         GameMenu = CreateDefaultSubobject<UGameMenuComponent>(TEXT("GameMenu"));
         ItemMenu = CreateDefaultSubobject<UItemMenuComponent>(TEXT("ItemMenu"));
+        CharacterInfo = CreateDefaultSubobject<UCharacterInfoComponent>(TEXT("CharacterInfo"));
         ArtifactPulse = CreateDefaultSubobject<UArtifactPulseComponent>(TEXT("ArtifactPulse"));
         Dialogue = CreateDefaultSubobject<UDialogueComponent>(TEXT("Dialogue"));
 }
@@ -544,6 +545,14 @@ bool AUnshackledPlayerController::IsItemMenuOpen() const
         }
         return ItemMenu->IsOpen();
 }
+bool AUnshackledPlayerController::IsCharacterInfoOpen() const
+{
+        if (CharacterInfo == nullptr)
+        {
+                return false;
+        }
+        return CharacterInfo->IsOpen();
+}
 void AUnshackledPlayerController::ToggleItemMenu()
 {
         if (ItemMenu == nullptr)
@@ -559,6 +568,10 @@ void AUnshackledPlayerController::ToggleItemMenu()
                 return;
         }
         bSwitchMenuOpen = false;
+        if (IsCharacterInfoOpen())
+        {
+                CharacterInfo->Close();
+        }
         ItemMenu->ToggleMenu(EItemMenuMode::Items);
 }
 void AUnshackledPlayerController::ToggleArtifactMenu()
@@ -576,6 +589,11 @@ void AUnshackledPlayerController::ToggleArtifactMenu()
                 return;
         }
         bSwitchMenuOpen = false;
+        if (IsCharacterInfoOpen())
+        {
+                CharacterInfo->Close();
+                return;
+        }
         ItemMenu->ToggleMenu(EItemMenuMode::Artifacts);
 }
 void AUnshackledPlayerController::TogglePause()
@@ -591,6 +609,11 @@ void AUnshackledPlayerController::TogglePause()
         if (IsItemMenuOpen())
         {
                 ItemMenu->CloseMenu();
+                return;
+        }
+        if (IsCharacterInfoOpen())
+        {
+                CharacterInfo->Close();
                 return;
         }
         bSwitchMenuOpen = false;
@@ -611,6 +634,11 @@ void AUnshackledPlayerController::MenuNavigate(const FInputActionValue& Value)
         if (IsItemMenuOpen())
         {
                 ItemMenu->HandleNavigate(Value.Get<FVector2D>());
+                return;
+        }
+        if (IsCharacterInfoOpen())
+        {
+                CharacterInfo->HandleNavigate(Value.Get<FVector2D>());
         }
 }
 void AUnshackledPlayerController::MenuNavigateReleased(const FInputActionValue& Value)
@@ -622,6 +650,10 @@ void AUnshackledPlayerController::MenuNavigateReleased(const FInputActionValue& 
         if (ItemMenu != nullptr)
         {
                 ItemMenu->HandleNavigateReleased();
+        }
+        if (CharacterInfo != nullptr)
+        {
+                CharacterInfo->HandleNavigateReleased();
         }
         if (Dialogue != nullptr)
         {
@@ -660,6 +692,11 @@ void AUnshackledPlayerController::MenuBack()
         if (IsItemMenuOpen())
         {
                 ItemMenu->Back();
+                return;
+        }
+        if (IsCharacterInfoOpen())
+        {
+                CharacterInfo->Back();
         }
 }
 void AUnshackledPlayerController::Move(const FInputActionValue& Value)

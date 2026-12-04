@@ -1,5 +1,6 @@
 #include "Components/ItemMenuComponent.h"
 #include "Components/GameMenuComponent.h"
+#include "Components/CharacterInfoComponent.h"
 #include "Game/UnshackledGameInstance.h"
 #include "Player/UnshackledPlayerController.h"
 #include "Characters/PartyMemberCharacter.h"
@@ -223,6 +224,21 @@ void UItemMenuComponent::HandleNavigate(FVector2D Axis)
 		}
 		return;
 	}
+	if (AbsX > AbsY)
+	{
+		if (Mode == EItemMenuMode::Artifacts)
+		{
+			if (Axis.X > 0.0f)
+			{
+				OpenCharacterPages(1);
+			}
+			else
+			{
+				OpenCharacterPages(-1);
+			}
+		}
+		return;
+	}
 	if (AbsY > AbsX)
 	{
 		if (Axis.Y > 0.0f)
@@ -420,6 +436,32 @@ void UItemMenuComponent::ToggleSelectedArtifact()
 	{
 		StatusText = FString::Printf(TEXT("Unequipped %s"), *GameInstanceRef->GetArtifactName(ArtifactId));
 	}
+}
+void UItemMenuComponent::OpenCharacterPages(int32 Direction)
+{
+	UCharacterInfoComponent* Info = GetOwner()->FindComponentByClass<UCharacterInfoComponent>();
+	if (Info == nullptr)
+	{
+		return;
+	}
+	BuildMembers();
+	if (Members.Num() == 0)
+	{
+		return;
+	}
+	int32 StartIndex = 0;
+	if (Direction < 0)
+	{
+		StartIndex = Members.Num() - 1;
+	}
+	bOpen = false;
+	RemoveMenuInput();
+	Info->Open(Members, StartIndex, false, true);
+}
+void UItemMenuComponent::ReturnFromCharacterPages(bool bNavigationHeld)
+{
+	OpenMenu(EItemMenuMode::Artifacts);
+	bNavigateLatched = bNavigationHeld;
 }
 void UItemMenuComponent::UseOnWholeParty(FName ItemId)
 {
