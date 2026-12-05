@@ -38,22 +38,36 @@ public:
         float BannerTopFraction = 0.2f;
         UPROPERTY(EditAnywhere, Category = "Banner")
         float BannerFadeTime = 1.0f;
+        UPROPERTY(EditAnywhere, Category = "Banner")
+        float BannerPadding = 28.0f;
+        UPROPERTY(EditAnywhere, Category = "Banner")
+        float BannerStripeHeight = 6.0f;
         UPROPERTY(EditAnywhere, Category = "Prompt")
         float PromptScale = 1.4f;
         UPROPERTY(EditAnywhere, Category = "Prompt")
         float PromptTopFraction = 0.72f;
         UPROPERTY(EditAnywhere, Category = "Prompt")
         float PromptHoldTime = 0.15f;
+        UPROPERTY(EditAnywhere, Category = "Prompt")
+        float PromptPadding = 12.0f;
         UPROPERTY(EditAnywhere, Category = "Messages")
         int32 MaxMessages = 5;
         UPROPERTY(EditAnywhere, Category = "Messages")
         float MessageScale = 1.1f;
         UPROPERTY(EditAnywhere, Category = "Messages")
-        float MessageLeftMargin = 24.0f;
+        float MessageSideMargin = 16.0f;
         UPROPERTY(EditAnywhere, Category = "Messages")
-        float MessageTopMargin = 72.0f;
+        float MessageTopMargin = 16.0f;
         UPROPERTY(EditAnywhere, Category = "Messages")
-        float MessageLineHeight = 22.0f;
+        float MessageGap = 6.0f;
+        UPROPERTY(EditAnywhere, Category = "Messages")
+        float MessageMaxWidth = 460.0f;
+        UPROPERTY(EditAnywhere, Category = "Messages")
+        float MessagePadding = 8.0f;
+        UPROPERTY(EditAnywhere, Category = "Messages")
+        float MessageStripeWidth = 6.0f;
+        UPROPERTY(EditAnywhere, Category = "Messages")
+        float MessageFadeInTime = 0.15f;
         UPROPERTY(EditAnywhere, Category = "Messages")
         float MessageFadeTime = 0.5f;
         UPROPERTY(EditAnywhere, Category = "Retribution")
@@ -228,6 +242,12 @@ protected:
         void DrawPrompt();
         void DrawMessages();
         void RemoveExpiredMessages();
+        float DrawMessageCard(int32 Index, float Top, float Now);
+        float GetMessageAlpha(int32 Index, float Now);
+        void DrawFadedPanel(float Left, float Top, float Width, float Height, float Alpha);
+        FLinearColor FadeColor(FLinearColor Color, float Alpha);
+        virtual bool ShouldCenterMessages();
+        virtual float GetMessagesTop();
         void DrawSwitchCard(class APartyMemberCharacter* Member, float Left, float Top, bool bSelected, bool bChoosable);
         void DrawCardStatusText(class APartyMemberCharacter* Member, float Left, float TextTop);
 private:
@@ -239,5 +259,6 @@ private:
         float PromptEndTime = 0.0f;
         TArray<FString> MessageTexts;
         TArray<FLinearColor> MessageColors;
+        TArray<float> MessageStartTimes;
         TArray<float> MessageEndTimes;
 };

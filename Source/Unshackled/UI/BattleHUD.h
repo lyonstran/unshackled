@@ -61,6 +61,8 @@ public:
 	bool bShowIncomingAttacks = true;
 	UPROPERTY(EditAnywhere, Category = "Battle Boss")
 	float BossTopMargin = 14.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Messages")
+	float BattleMessageTopOffset = 52.0f;
 	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
 	FString StatusTablePath = TEXT("/Game/Data/DT_StatusInfo.DT_StatusInfo");
 	UPROPERTY(EditAnywhere, Category = "Battle Log")
@@ -69,6 +71,8 @@ public:
 	float LogRowHeight = 24.0f;
 protected:
 	virtual bool ShouldDrawWorldBars(AUnshackledCharacterBase* Character) override;
+	virtual bool ShouldCenterMessages() override;
+	virtual float GetMessagesTop() override;
 	ATurnBattleManager* FindManager() const;
 	void ReadMouse();
 	void OfferTooltip(float Left, float Top, float Width, float Height, FString Title, FString Body);

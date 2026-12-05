@@ -363,22 +363,29 @@ void AUnshackledHUD::DrawPrompt()
         float TextWidth = 0.0f;
         float TextHeight = 0.0f;
         GetTextSize(PromptText, TextWidth, TextHeight, nullptr, PromptScale);
-        float TextLeft = (Canvas->SizeX - TextWidth) / 2.0f;
-        float TextTop = Canvas->SizeY * PromptTopFraction;
-        FLinearColor ShadowColor = FLinearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        DrawText(PromptText, ShadowColor, TextLeft + 2.0f, TextTop + 2.0f, nullptr, PromptScale);
-        DrawText(PromptText, PromptColor, TextLeft, TextTop, nullptr, PromptScale);
+        float PromptWidth = TextWidth + (PromptPadding * 2.0f) + MessageStripeWidth;
+        float PromptHeight = TextHeight + PromptPadding;
+        float PromptLeft = (Canvas->SizeX - PromptWidth) / 2.0f;
+        float PromptTop = Canvas->SizeY * PromptTopFraction;
+        DrawPanel(PromptLeft, PromptTop, PromptWidth, PromptHeight);
+        DrawRect(PromptColor, PromptLeft, PromptTop, MessageStripeWidth, PromptHeight);
+        float TextLeft = PromptLeft + MessageStripeWidth + PromptPadding;
+        float TextTop = PromptTop + (PromptPadding / 2.0f);
+        DrawText(PromptText, UiTextColor, TextLeft, TextTop, nullptr, PromptScale);
 }
 void AUnshackledHUD::AddMessage(FString Text, FLinearColor Color, float Duration)
 {
-        float EndTime = GetWorld()->GetRealTimeSeconds() + Duration;
+        float Now = GetWorld()->GetRealTimeSeconds();
+        float EndTime = Now + Duration;
         MessageTexts.Add(Text);
         MessageColors.Add(Color);
+        MessageStartTimes.Add(Now);
         MessageEndTimes.Add(EndTime);
         while (MessageTexts.Num() > MaxMessages)
         {
                 MessageTexts.RemoveAt(0);
                 MessageColors.RemoveAt(0);
+                MessageStartTimes.RemoveAt(0);
                 MessageEndTimes.RemoveAt(0);
         }
 }
@@ -387,6 +394,7 @@ void AUnshackledHUD::RemoveExpiredMessages()
         float Now = GetWorld()->GetRealTimeSeconds();
         TArray<FString> KeptTexts;
         TArray<FLinearColor> KeptColors;
+        TArray<float> KeptStartTimes;
         TArray<float> KeptEndTimes;
         for (int32 i = 0; i < MessageTexts.Num(); i++)
         {
@@ -394,32 +402,108 @@ void AUnshackledHUD::RemoveExpiredMessages()
                 {
                         KeptTexts.Add(MessageTexts[i]);
                         KeptColors.Add(MessageColors[i]);
+                        KeptStartTimes.Add(MessageStartTimes[i]);
                         KeptEndTimes.Add(MessageEndTimes[i]);
                 }
         }
         MessageTexts = KeptTexts;
         MessageColors = KeptColors;
+        MessageStartTimes = KeptStartTimes;
         MessageEndTimes = KeptEndTimes;
 }
 void AUnshackledHUD::DrawMessages()
 {
         RemoveExpiredMessages();
         float Now = GetWorld()->GetRealTimeSeconds();
+        float ToastTop = GetMessagesTop();
         for (int32 i = 0; i < MessageTexts.Num(); i++)
         {
-                float TimeLeft = MessageEndTimes[i] - Now;
-                float Alpha = 1.0f;
-                if (TimeLeft < MessageFadeTime)
-                {
-                        Alpha = TimeLeft / MessageFadeTime;
-                }
-                FLinearColor ShadowColor = FLinearColor(0.0f, 0.0f, 0.0f, Alpha);
-                FLinearColor MainColor = MessageColors[i];
-                MainColor.A = Alpha;
-                float LineTop = MessageTopMargin + (i * MessageLineHeight);
-                DrawText(MessageTexts[i], ShadowColor, MessageLeftMargin + 1.0f, LineTop + 1.0f, nullptr, MessageScale);
-                DrawText(MessageTexts[i], MainColor, MessageLeftMargin, LineTop, nullptr, MessageScale);
+                float ToastHeight = DrawMessageCard(i, ToastTop, Now);
+                ToastTop = ToastTop + ToastHeight + MessageGap + (UiBorderThickness * 2.0f);
         }
+}
+float AUnshackledHUD::DrawMessageCard(int32 Index, float Top, float Now)
+{
+        float Alpha = GetMessageAlpha(Index, Now);
+        float TextOffset = MessageStripeWidth + MessagePadding;
+        float MaxTextWidth = MessageMaxWidth - TextOffset - MessagePadding;
+        TArray<FString> Lines = WrapText(MessageTexts[Index], MaxTextWidth, MessageScale);
+        float LineHeight = GetLineHeight(MessageScale);
+        float WidestLine = 0.0f;
+        for (int32 i = 0; i < Lines.Num(); i++)
+        {
+                float LineWidth = 0.0f;
+                float LineTextHeight = 0.0f;
+                GetTextSize(Lines[i], LineWidth, LineTextHeight, nullptr, MessageScale);
+                if (LineWidth > WidestLine)
+                {
+                        WidestLine = LineWidth;
+                }
+        }
+        float ToastWidth = WidestLine + TextOffset + MessagePadding;
+        float ToastHeight = (LineHeight * Lines.Num()) + (MessagePadding * 2.0f);
+        float ToastLeft = Canvas->SizeX - MessageSideMargin - ToastWidth;
+        if (ShouldCenterMessages())
+        {
+                ToastLeft = (Canvas->SizeX - ToastWidth) / 2.0f;
+        }
+        DrawFadedPanel(ToastLeft, Top, ToastWidth, ToastHeight, Alpha);
+        FLinearColor StripeColor = FadeColor(MessageColors[Index], Alpha);
+        DrawRect(StripeColor, ToastLeft, Top, MessageStripeWidth, ToastHeight);
+        FLinearColor TextColor = FadeColor(UiTextColor, Alpha);
+        for (int32 i = 0; i < Lines.Num(); i++)
+        {
+                float LineTop = Top + MessagePadding + (LineHeight * i);
+                DrawText(Lines[i], TextColor, ToastLeft + TextOffset, LineTop, nullptr, MessageScale);
+        }
+        return ToastHeight;
+}
+float AUnshackledHUD::GetMessageAlpha(int32 Index, float Now)
+{
+        float Alpha = 1.0f;
+        float TimeLeft = MessageEndTimes[Index] - Now;
+        if (TimeLeft < MessageFadeTime)
+        {
+                Alpha = TimeLeft / MessageFadeTime;
+        }
+        float TimeShown = Now - MessageStartTimes[Index];
+        if (TimeShown < MessageFadeInTime)
+        {
+                float FadeInAlpha = TimeShown / MessageFadeInTime;
+                if (FadeInAlpha < Alpha)
+                {
+                        Alpha = FadeInAlpha;
+                }
+        }
+        if (Alpha < 0.0f)
+        {
+                Alpha = 0.0f;
+        }
+        return Alpha;
+}
+void AUnshackledHUD::DrawFadedPanel(float Left, float Top, float Width, float Height, float Alpha)
+{
+        float Thickness = UiBorderThickness;
+        FLinearColor BorderColor = FadeColor(UiBorderColor, Alpha);
+        DrawRect(BorderColor, Left - Thickness, Top - Thickness, Width + (Thickness * 2.0f), Thickness);
+        DrawRect(BorderColor, Left - Thickness, Top + Height, Width + (Thickness * 2.0f), Thickness);
+        DrawRect(BorderColor, Left - Thickness, Top, Thickness, Height);
+        DrawRect(BorderColor, Left + Width, Top, Thickness, Height);
+        DrawRect(FadeColor(UiPanelColor, Alpha), Left, Top, Width, Height);
+}
+FLinearColor AUnshackledHUD::FadeColor(FLinearColor Color, float Alpha)
+{
+        FLinearColor Result = Color;
+        Result.A = Color.A * Alpha;
+        return Result;
+}
+bool AUnshackledHUD::ShouldCenterMessages()
+{
+        return false;
+}
+float AUnshackledHUD::GetMessagesTop()
+{
+        return MessageTopMargin;
 }
 void AUnshackledHUD::ShowBanner(FString Text, FLinearColor Color, float Duration)
 {
@@ -442,13 +526,17 @@ void AUnshackledHUD::DrawBanner()
         float TextWidth = 0.0f;
         float TextHeight = 0.0f;
         GetTextSize(BannerText, TextWidth, TextHeight, nullptr, BannerScale);
-        float TextLeft = (Canvas->SizeX - TextWidth) / 2.0f;
-        float TextTop = Canvas->SizeY * BannerTopFraction;
-        FLinearColor ShadowColor = FLinearColor(0.0f, 0.0f, 0.0f, Alpha);
-        FLinearColor MainColor = BannerColor;
-        MainColor.A = Alpha;
-        DrawText(BannerText, ShadowColor, TextLeft + 2.0f, TextTop + 2.0f, nullptr, BannerScale);
-        DrawText(BannerText, MainColor, TextLeft, TextTop, nullptr, BannerScale);
+        float BannerWidth = TextWidth + (BannerPadding * 2.0f);
+        float BannerHeight = TextHeight + BannerPadding;
+        float BannerLeft = (Canvas->SizeX - BannerWidth) / 2.0f;
+        float BannerTop = Canvas->SizeY * BannerTopFraction;
+        DrawFadedPanel(BannerLeft, BannerTop, BannerWidth, BannerHeight, Alpha);
+        FLinearColor StripeColor = FadeColor(BannerColor, Alpha);
+        DrawRect(StripeColor, BannerLeft, BannerTop, BannerWidth, BannerStripeHeight);
+        DrawRect(StripeColor, BannerLeft, BannerTop + BannerHeight - BannerStripeHeight, BannerWidth, BannerStripeHeight);
+        float TextLeft = BannerLeft + BannerPadding;
+        float TextTop = BannerTop + (BannerPadding / 2.0f);
+        DrawText(BannerText, FadeColor(UiTextColor, Alpha), TextLeft, TextTop, nullptr, BannerScale);
 }
 void AUnshackledHUD::DrawHealthBar(AUnshackledCharacterBase* Character)
 {

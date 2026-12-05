@@ -68,6 +68,14 @@ bool ABattleHUD::ShouldDrawWorldBars(AUnshackledCharacterBase* Character)
 {
 	return false;
 }
+bool ABattleHUD::ShouldCenterMessages()
+{
+	return true;
+}
+float ABattleHUD::GetMessagesTop()
+{
+	return BossTopMargin + BattleMessageTopOffset;
+}
 void ABattleHUD::ReadMouse()
 {
 	bMouseValid = false;
