@@ -167,6 +167,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
 	TArray<FBattleBossSlot> BossSlots;
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
+	TArray<FVector> PartyPositions;
+	UPROPERTY(EditAnywhere, Category = "Battle Setup")
 	FVector PartyStepOffset = FVector(-140.0f, -40.0f, 0.0f);
 	UPROPERTY(EditAnywhere, Category = "Battle Setup")
 	FVector BossOffset = FVector(-210.0f, 710.0f, 0.0f);
@@ -275,6 +277,7 @@ private:
 	bool UpdateWinScene();
 	void CheckDebugKeys();
 	void SpawnMissingParty();
+	FVector GetPartySpawnOffset(int32 SpawnIndex) const;
 	void SpawnBossIfMissing();
 	FVector GetBattleOrigin() const;
 	APartyMemberCharacter* FindMemberByRow(FName CharacterId) const;

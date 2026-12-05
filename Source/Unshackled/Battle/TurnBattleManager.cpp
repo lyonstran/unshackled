@@ -14,6 +14,10 @@
 ATurnBattleManager::ATurnBattleManager()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PartyPositions.Add(FVector(0.0f, 0.0f, 0.0f));
+	PartyPositions.Add(FVector(-140.0f, 230.0f, 0.0f));
+	PartyPositions.Add(FVector(-280.0f, 0.0f, 0.0f));
+	PartyPositions.Add(FVector(-420.0f, 230.0f, 0.0f));
 }
 void ATurnBattleManager::BeginPlay()
 {
@@ -263,13 +267,21 @@ void ATurnBattleManager::SpawnMissingParty()
 			if (FindMemberByRow(Slot.CharacterId) == nullptr)
 			{
 				SpawnedCount = SpawnedCount + 1;
-				FVector SpawnLocation = Origin + (PartyStepOffset * (float)SpawnedCount);
+				FVector SpawnLocation = Origin + GetPartySpawnOffset(SpawnedCount);
 				FActorSpawnParameters SpawnParams;
 				SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 				World->SpawnActor<APartyMemberCharacter>(Slot.MemberClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
 			}
 		}
 	}
+}
+FVector ATurnBattleManager::GetPartySpawnOffset(int32 SpawnIndex) const
+{
+	if (SpawnIndex < PartyPositions.Num())
+	{
+		return PartyPositions[SpawnIndex];
+	}
+	return PartyStepOffset * (float)SpawnIndex;
 }
 void ATurnBattleManager::SpawnBossIfMissing()
 {
