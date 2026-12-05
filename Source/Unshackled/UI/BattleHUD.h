@@ -2,9 +2,11 @@
 #include "CoreMinimal.h"
 #include "UI/UnshackledHUD.h"
 #include "Stats/StatTypes.h"
+#include "UI/StatusInfoRow.h"
 #include "BattleHUD.generated.h"
 class ATurnBattleManager;
 class AUnshackledCharacterBase;
+class UDataTable;
 UCLASS()
 class UNSHACKLED_API ABattleHUD : public AUnshackledHUD
 {
@@ -59,6 +61,12 @@ public:
 	bool bShowIncomingAttacks = true;
 	UPROPERTY(EditAnywhere, Category = "Battle Boss")
 	float BossTopMargin = 14.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Overlays")
+	FString StatusTablePath = TEXT("/Game/Data/DT_StatusInfo.DT_StatusInfo");
+	UPROPERTY(EditAnywhere, Category = "Battle Log")
+	float LogPanelMaxWidth = 1060.0f;
+	UPROPERTY(EditAnywhere, Category = "Battle Log")
+	float LogRowHeight = 24.0f;
 protected:
 	virtual bool ShouldDrawWorldBars(AUnshackledCharacterBase* Character) override;
 	ATurnBattleManager* FindManager() const;
@@ -95,6 +103,11 @@ protected:
 	FString GetCommandTooltipText(ATurnBattleManager* Manager, int32 CommandIndex);
 	FString GetItemTooltipText(FName ItemId);
 	void DrawBattleRetribution(ATurnBattleManager* Manager);
+	const FStatusInfoRow* FindStatusRow(FString Key);
+	void AddNoteBoxes(FString Note, bool bDefaultHarmful);
+	void AddNoteBox(FString Key, FString Value, bool bDefaultHarmful);
+	bool DrawBattleLog(ATurnBattleManager* Manager);
+	FString GetLogDetails(ATurnBattleManager* Manager, int32 Index);
 private:
 	float MouseX = -1.0f;
 	float MouseY = -1.0f;
@@ -106,4 +119,6 @@ private:
 	TArray<FString> BoxTitles;
 	TArray<FString> BoxBodies;
 	TArray<bool> BoxHarmful;
+	UPROPERTY()
+	UDataTable* StatusTable = nullptr;
 };

@@ -276,16 +276,17 @@ void ABattleEnemyCharacter::PerformMove(ATurnBattleManager* Manager, FName MoveI
 void ABattleEnemyCharacter::ShowMoveMessage(ATurnBattleManager* Manager, const FBossMoveRow* Move, int32 TargetIndex)
 {
 	FString MoveName = Move->DisplayName.ToString();
+	FName MoveId = Manager->FindBossMoveId(Move);
 	APartyMemberCharacter* Target = Manager->GetPartyMember(TargetIndex);
 	if (Move->TargetKind == EBossMoveTargetKind::OneMember)
 	{
 		if (Target != nullptr)
 		{
-			Manager->ShowMessage(FString::Printf(TEXT("%s uses %s on %s"), *DisplayName, *MoveName, *Target->DisplayName), FColor::Orange);
+			Manager->ShowMoveMessage(FString::Printf(TEXT("%s uses %s on %s"), *DisplayName, *MoveName, *Target->DisplayName), FColor::Orange, MoveId, true);
 			return;
 		}
 	}
-	Manager->ShowMessage(FString::Printf(TEXT("%s uses %s"), *DisplayName, *MoveName), FColor::Orange);
+	Manager->ShowMoveMessage(FString::Printf(TEXT("%s uses %s"), *DisplayName, *MoveName), FColor::Orange, MoveId, true);
 }
 float ABattleEnemyCharacter::HitMemberWithMove(ATurnBattleManager* Manager, int32 MemberIndex, const FBossMoveRow* Move, float Multiplier)
 {

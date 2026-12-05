@@ -9,6 +9,8 @@
 #include "Components/HealthComponent.h"
 #include "Components/StatsComponent.h"
 #include "Components/CharacterInfoComponent.h"
+#include "Player/BattleController.h"
+#include "Engine/DataTable.h"
 #include "Game/UnshackledGameInstance.h"
 #include "Items/ItemRows.h"
 #include "PaperFlipbookComponent.h"
@@ -47,7 +49,11 @@ void ABattleHUD::DrawExtraHUD()
 	DrawPartyCards(Manager);
 	DrawBattleRetribution(Manager);
 	DrawHintText(Manager);
-	DrawTooltip();
+	bool bLogShown = DrawBattleLog(Manager);
+	if (!bLogShown)
+	{
+		DrawTooltip();
+	}
 }
 ATurnBattleManager* ABattleHUD::FindManager() const
 {
@@ -174,10 +180,10 @@ void ABattleHUD::DrawHintText(ATurnBattleManager* Manager)
 		return;
 	}
 	EBattleMenuStage Stage = Manager->GetMenuStage();
-	FString Hint = TEXT("Left / Right: choose member     Space: select     R: character info     Mouse: hover for details");
+	FString Hint = TEXT("Left / Right: choose member     Space: select     R: character info     L: battle log     Mouse: hover for details");
 	if (Stage == EBattleMenuStage::PickCommand)
 	{
-		Hint = TEXT("Up / Down: choose     Space: confirm     Esc: back     R: character info");
+		Hint = TEXT("Up / Down: choose     Space: confirm     Esc: back     R: character info     L: battle log");
 	}
 	if (Stage == EBattleMenuStage::PickAction)
 	{
@@ -404,13 +410,13 @@ void ABattleHUD::GatherStatusBoxes(ATurnBattleManager* Manager, AUnshackledChara
 			FString CardNote = Member->GetBattleCardNote();
 			if (!CardNote.IsEmpty())
 			{
-				AddStatusBox(TEXT("i"), Member->DisplayName, CardNote, false);
+				AddNoteBoxes(CardNote, false);
 			}
 		}
 		FString EnemyNote = Manager->GetEnemyNotesForMember(MemberIndex);
 		if (!EnemyNote.IsEmpty())
 		{
-			AddStatusBox(TEXT("!"), TEXT("Enemy effects"), EnemyNote, true);
+			AddNoteBoxes(EnemyNote, true);
 		}
 	}
 	if (EnemyIndex >= 0)
@@ -421,7 +427,7 @@ void ABattleHUD::GatherStatusBoxes(ATurnBattleManager* Manager, AUnshackledChara
 			FString StatusNote = EnemyCharacter->GetStatusNote(Manager);
 			if (!StatusNote.IsEmpty())
 			{
-				AddStatusBox(TEXT("!"), TEXT("Status"), StatusNote, false);
+				AddNoteBoxes(StatusNote, false);
 			}
 		}
 	}
@@ -496,11 +502,26 @@ void ABattleHUD::GatherModifierBoxes(ATurnBattleManager* Manager, AUnshackledCha
 		}
 		FString Title = GetSourceDisplayName(Manager, SourceIds[s]);
 		FString Label = MakeShortLabel(Title);
+		bool bHideBox = false;
+		const FStatusInfoRow* InfoRow = FindStatusRow(SourceIds[s].ToString());
+		if (InfoRow != nullptr)
+		{
+			bHideBox = InfoRow->bHidden;
+			Title = InfoRow->DisplayName.ToString();
+			if (!InfoRow->Short.IsEmpty())
+			{
+				Label = InfoRow->Short;
+			}
+			Body = InfoRow->Description.ToString() + TEXT("|") + Body;
+		}
 		if (MostStacks > 1)
 		{
 			Label = Label + FString::FromInt(MostStacks);
 		}
-		AddStatusBox(Label, Title, Body, bHarmful);
+		if (!bHideBox)
+		{
+			AddStatusBox(Label, Title, Body, bHarmful);
+		}
 	}
 }
 float ABattleHUD::DrawStatusBoxRow(float CenterX, float Bottom)
@@ -1138,4 +1159,254 @@ void ABattleHUD::DrawBattleRetribution(ATurnBattleManager* Manager)
 		Label = TEXT("Retribution complete!");
 	}
 	DrawOrderChain(Members, Manager->GetRetributionProgress(), bFailed, bDone, Label);
+}
+const FStatusInfoRow* ABattleHUD::FindStatusRow(FString Key)
+{
+	if (Key.IsEmpty())
+	{
+		return nullptr;
+	}
+	if (StatusTable == nullptr)
+	{
+		StatusTable = LoadObject<UDataTable>(nullptr, *StatusTablePath);
+		if (StatusTable == nullptr)
+		{
+			return nullptr;
+		}
+	}
+	return StatusTable->FindRow<FStatusInfoRow>(FName(*Key), TEXT("BattleHUD"), false);
+}
+void ABattleHUD::AddNoteBoxes(FString Note, bool bDefaultHarmful)
+{
+	if (Note.IsEmpty())
+	{
+		return;
+	}
+	TArray<FString> Tokens;
+	Note.ParseIntoArray(Tokens, TEXT(" "), true);
+	FString CurrentKey;
+	FString CurrentValue;
+	int32 i = 0;
+	while (i < Tokens.Num())
+	{
+		FString Key = Tokens[i].Replace(TEXT(":"), TEXT(""));
+		bool bIsKey = false;
+		if (FindStatusRow(Key) != nullptr)
+		{
+			bIsKey = true;
+		}
+		else
+		{
+			if (i + 1 < Tokens.Num())
+			{
+				FString Combined = Key + Tokens[i + 1];
+				if (FindStatusRow(Combined) != nullptr)
+				{
+					bIsKey = true;
+					Key = Combined;
+					i = i + 1;
+				}
+			}
+		}
+		if (bIsKey)
+		{
+			AddNoteBox(CurrentKey, CurrentValue, bDefaultHarmful);
+			CurrentKey = Key;
+			CurrentValue = FString();
+		}
+		else
+		{
+			if (CurrentKey.IsEmpty())
+			{
+				CurrentKey = Key;
+			}
+			else
+			{
+				if (CurrentValue.IsEmpty())
+				{
+					CurrentValue = Tokens[i];
+				}
+				else
+				{
+					CurrentValue = CurrentValue + TEXT(" ") + Tokens[i];
+				}
+			}
+		}
+		i = i + 1;
+	}
+	AddNoteBox(CurrentKey, CurrentValue, bDefaultHarmful);
+}
+void ABattleHUD::AddNoteBox(FString Key, FString Value, bool bDefaultHarmful)
+{
+	if (Key.IsEmpty())
+	{
+		return;
+	}
+	FString Title = Key;
+	FString Body = TEXT("No explanation yet: add a row for this keyword to Data/StatusInfo.csv.");
+	FString Label = Key.Left(2);
+	bool bHarmful = bDefaultHarmful;
+	const FStatusInfoRow* InfoRow = FindStatusRow(Key);
+	if (InfoRow != nullptr)
+	{
+		Title = InfoRow->DisplayName.ToString();
+		Body = InfoRow->Description.ToString();
+		bHarmful = InfoRow->bHarmful;
+		if (!InfoRow->Short.IsEmpty())
+		{
+			Label = InfoRow->Short;
+		}
+	}
+	if (!Value.IsEmpty())
+	{
+		Title = Title + TEXT(": ") + Value;
+		if (Value.Len() <= 3)
+		{
+			Label = Label + Value;
+		}
+	}
+	AddStatusBox(Label, Title, Body, bHarmful);
+}
+FString ABattleHUD::GetLogDetails(ATurnBattleManager* Manager, int32 Index)
+{
+	FString Details = FString::Printf(TEXT("Round %d|%s"), Manager->GetLogRound(Index), *Manager->GetLogText(Index));
+	FName MoveId = Manager->GetLogMoveId(Index);
+	if (MoveId.IsNone())
+	{
+		return Details;
+	}
+	if (Manager->IsLogBossMove(Index))
+	{
+		const FBossMoveRow* BossMove = Manager->GetBossMove(MoveId);
+		if (BossMove != nullptr)
+		{
+			Details = Details + TEXT("|Move: ") + BossMove->DisplayName.ToString() + TEXT("|") + BossMove->Description.ToString();
+		}
+		const FStatusInfoRow* InfoRow = FindStatusRow(MoveId.ToString());
+		if (InfoRow != nullptr)
+		{
+			Details = Details + TEXT("|") + InfoRow->Description.ToString();
+		}
+		return Details;
+	}
+	const FBattleMoveRow* Move = Manager->GetMove(MoveId);
+	if (Move != nullptr)
+	{
+		Details = Details + TEXT("|Move: ") + Move->DisplayName.ToString() + TEXT("|") + GetMoveTooltipText(Manager, MoveId);
+	}
+	return Details;
+}
+bool ABattleHUD::DrawBattleLog(ATurnBattleManager* Manager)
+{
+	ABattleController* BattleController = Cast<ABattleController>(GetOwningPlayerController());
+	if (BattleController == nullptr)
+	{
+		return false;
+	}
+	if (!BattleController->IsLogOpen())
+	{
+		return false;
+	}
+	DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f), 0.0f, 0.0f, Canvas->SizeX, Canvas->SizeY);
+	float PanelWidth = LogPanelMaxWidth;
+	if (PanelWidth > Canvas->SizeX - 80.0f)
+	{
+		PanelWidth = Canvas->SizeX - 80.0f;
+	}
+	float Left = (Canvas->SizeX - PanelWidth) / 2.0f;
+	float Top = 100.0f;
+	float Height = Canvas->SizeY - 100.0f - 90.0f;
+	float ListWidth = PanelWidth * 0.58f;
+	float DetailsLeft = Left + ListWidth + 24.0f;
+	float DetailsWidth = PanelWidth - ListWidth - 24.0f;
+	DrawShadowedText(TEXT("Battle log"), FLinearColor::White, Left, Top - 40.0f, 1.5f);
+	DrawPanel(Left, Top, ListWidth, Height);
+	DrawPanel(DetailsLeft, Top, DetailsWidth, Height);
+	DrawMenuText(TEXT("Up / Down: scroll     Left / Right: jump 10     Mouse: hover an entry     Esc or L: close"), FLinearColor(0.85f, 0.85f, 0.85f, 1.0f), Canvas->SizeX / 2.0f, Canvas->SizeY - 50.0f, MenuHintScale);
+	int32 Count = Manager->GetLogCount();
+	if (Count == 0)
+	{
+		DrawPanelText(TEXT("Nothing has happened yet."), UiMutedTextColor, Left + 16.0f, Top + 12.0f, 1.0f);
+		return true;
+	}
+	int32 VisibleRows = FMath::FloorToInt((Height - 16.0f) / LogRowHeight);
+	if (VisibleRows < 1)
+	{
+		VisibleRows = 1;
+	}
+	int32 Selected = BattleController->GetLogSelectedIndex(Count);
+	int32 FirstVisible = Selected - VisibleRows + 4;
+	if (FirstVisible > Count - VisibleRows)
+	{
+		FirstVisible = Count - VisibleRows;
+	}
+	if (FirstVisible < 0)
+	{
+		FirstVisible = 0;
+	}
+	int32 Hovered = -1;
+	float TextWidthLimit = ListWidth - 80.0f;
+	for (int32 Row = 0; Row < VisibleRows; Row++)
+	{
+		int32 i = FirstVisible + Row;
+		if (i < Count)
+		{
+			float RowTop = Top + 8.0f + (Row * LogRowHeight);
+			if (i == Selected)
+			{
+				DrawRect(UiHighlightColor, Left + 4.0f, RowTop, ListWidth - 8.0f, LogRowHeight - 2.0f);
+				DrawRect(UiSelectedFillColor, Left + 6.0f, RowTop + 2.0f, ListWidth - 12.0f, LogRowHeight - 6.0f);
+			}
+			FLinearColor StripeColor = Manager->GetLogColor(i);
+			StripeColor.A = 1.0f;
+			DrawRect(UiBorderColor, Left + 10.0f, RowTop + 3.0f, 8.0f, LogRowHeight - 8.0f);
+			DrawRect(StripeColor, Left + 11.0f, RowTop + 4.0f, 6.0f, LogRowHeight - 10.0f);
+			DrawPanelText(FString::Printf(TEXT("R%d"), Manager->GetLogRound(i)), UiMutedTextColor, Left + 24.0f, RowTop + 4.0f, 0.8f);
+			TArray<FString> Lines = WrapText(Manager->GetLogText(i), TextWidthLimit, 0.9f);
+			FString LineText;
+			if (Lines.Num() > 0)
+			{
+				LineText = Lines[0];
+			}
+			if (Lines.Num() > 1)
+			{
+				LineText = LineText + TEXT(" ...");
+			}
+			DrawPanelText(LineText, UiTextColor, Left + 60.0f, RowTop + 3.0f, 0.9f);
+			if (bMouseValid)
+			{
+				if (MouseX >= Left)
+				{
+					if (MouseX <= Left + ListWidth)
+					{
+						if (MouseY >= RowTop)
+						{
+							if (MouseY < RowTop + LogRowHeight)
+							{
+								Hovered = i;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	int32 DetailIndex = Selected;
+	if (Hovered >= 0)
+	{
+		DetailIndex = Hovered;
+	}
+	DrawPanelText(TEXT("Details"), UiTextColor, DetailsLeft + 14.0f, Top + 10.0f, 1.15f);
+	TArray<FString> DetailLines = WrapParagraphs(GetLogDetails(Manager, DetailIndex), DetailsWidth - 28.0f, 0.95f);
+	float LineTop = Top + 14.0f + GetLineHeight(1.15f);
+	float LineHeight = GetLineHeight(0.95f);
+	for (int32 i = 0; i < DetailLines.Num(); i++)
+	{
+		if (LineTop + LineHeight < Top + Height)
+		{
+			DrawPanelText(DetailLines[i], UiTextColor, DetailsLeft + 14.0f, LineTop, 0.95f);
+		}
+		LineTop = LineTop + LineHeight;
+	}
+	return true;
 }

@@ -1,0 +1,79 @@
+Name,DisplayName,Short,bHarmful,bHidden,Description
+Doubt,Doubt,Do,True,False,"The Goat adds a stack of Doubt to every member at the start of each round. Each stack is a 2% chance that this member's next Attack, Move or Ultimate fails (no mana is spent, but the action is used up). When a move fails, this member's Doubt resets to 0. Block and Items never fail. The number shown is the current chance to fail."
+Tether,Tether,Te,True,False,"The Goat has shackled this member. For 3 rounds, half of all healing and buffs they receive goes to the Goat instead. When the tether breaks it deals base damage plus 15% of their current health. It ends harmlessly if this member falls."
+Caged,Caged,Ca,True,False,"Imprison: one of this member's moves is locked and cannot be used this round. Attacks, Block and Items still work."
+Goat_Whispers,Nightmarish Whispers,NW,True,False,The Goat's whispers lower this member's defense by 15% per stack (up to 2 stacks) for 5 rounds.
+Meditation,Meditation,Me,False,False,"A demise is foreseen: next round, the second member to act is struck for base damage plus 1.5% of their current health. Plan who acts second."
+Poison,Decay poison,Po,True,False,"Decay: at the start of each of your turns this member loses 2.5% of their max health per stack, for 3 rounds. Stacks up to 2. Poison has no attacker, so it never triggers counters like Wind Wall or Riposte."
+Rain,Poison rain,Ra,True,False,"Cycle: the poison rain landed. This member loses 1.5% of their max health each turn for 2 rounds, per stack. Stacks."
+Miasma,Miasma,Mi,True,False,A choking cloud: this member takes damage every round for 3 rounds. It grows stronger with more snakes on the field and more Decay stacks.
+Cycle,Cycle,Cy,False,False,"Poison rain is ready (the number is how many charges). After the first member acts next round, the whole party takes base damage and is poisoned for 1.5% of max health per round for 2 rounds."
+Serpent_Decay,Decay poison,Po,True,True,Decay poison.
+Serpent_Cycle,Poison rain,Ra,True,True,Poison rain.
+Chimera_Cycle,Poison rain,Ra,True,False,"The serpent tail's rain: this member loses 1.5% of their max health each turn for 2 rounds, per stack."
+Serpent_Rasp,Rasp (fear),Fe,True,False,The Serpent frightened this member: their attack is lowered by 15% for 2 rounds. Does not stack.
+SerpentShedSkin,Shed skin,Sk,False,False,"Below half health the Serpent shed its skin: it gains 2% defense for every 10% of health it is missing, and its passive poison on the party grows stronger."
+Blaze,Blaze,Bz,True,False,"The Dragon's Blaze: this member's defense is lowered by 10% for 3 rounds, and Scorch hurts them more while it lasts."
+Dragon_Blaze,Blaze,Bz,True,True,Blaze.
+Ruined,Ruination,Ru,True,False,"Ruination cursed the named move. The next time this member uses that move, they are burned for base damage plus 5% of the Dragon's missing health. Using a different move avoids it."
+Fireballs,Fireballs,Fb,False,False,"Fireballs are in the air (the number shown). They land on random members two rounds after being spewed, each dealing base damage plus 5% of the Dragon's missing health."
+Fury,Fury,Fu,False,False,"The next hit the Dragon takes is reduced by 15% plus 10% of its missing health (the number is how many charges are stored, up to 2)."
+Horizon,Flame Horizon,FH,False,False,A sea of fire: the whole party burns each round for base damage plus 2.5% of the Dragon's missing health. The number is the rounds left.
+Grail,Grail,Gr,False,False,"A grail of flame hangs over the party for two rounds: every time a member acts, it spills fire on a random member for base damage plus 1% of the Dragon's missing health."
+DragonScales,Dragon scales,Sc,False,False,The Dragon gains 5% defense for every 10% of health it is missing.
+Dragon_Almighty,Almighty,Al,False,False,The Dragon burned some of its own health to gain 2.5% attack and 2.5% defense per use. Permanent.
+Subj,Subjugation,Sj,True,False,"Every time this member damages the Lion they gain a stack (the number shown). Each stack lowers their defense by 1%, and the Lion gains attack equal to half of all stacks across the party. Supremity executes a member whose health falls to their stack count in percent."
+Lion_Subjugation,Subjugation,Sj,True,True,Subjugation.
+Sovereignty,Sovereignty,Sv,True,False,"The Lion marked this member. Their next attack on the Lion adds an extra Subjugation stack, deals base damage plus 2.5% of their max health back to them, and the Lion takes 25% less from it."
+Hunted,Hunted,Hu,True,False,Hunt: for 3 rounds the Lion deals 15% more damage to this member. Only one member can be hunted at a time.
+Challenged,Challenged,Ch,True,False,"Challenge: for 3 rounds this member has +10% attack and +10% mana restore, but -10% defense, and gains an extra Subjugation stack whenever they attack."
+Lion_Challenge,Challenged,Ch,True,True,Challenge.
+Asleep,Rest,Zz,False,False,The Lion sleeps and takes no turns (the number is the rounds left). It takes 90% less damage and heals 10% of its max health each round. When it wakes it gains +10% attack and defense for good.
+Prowl,Prowl,Pr,False,False,Moves aimed at the Lion have a 25% chance to fail (the number is the rounds left).
+Malice,Malice,Ma,False,False,"Lying in wait: next round, the first buff, heal or shield a member uses is halved, and that member is mauled for base damage plus 1.5% of their missing health."
+Lion_Roar,Roar,Ro,True,False,"The Lion's roar lowers this member's defense by 1.5% plus 1% per Subjugation stack, for 3 rounds. Does not stack."
+Lion_Rest,Rest,Zz,False,False,Asleep: the Lion takes far less damage while it rests.
+Lion_Awakened,Awakened,Aw,False,False,The Lion woke from its rest stronger: +10% attack and defense for the rest of the battle.
+Saturn,Saturn,Sa,True,False,"Ravana's hits and curses add Saturn stacks (the number shown, up to 30). Each stack lowers this member's damage by 1%. At 25 or more stacks, Ravana executes this member if they drop below 5% health."
+Ravana_Saturn,Saturn,Sa,True,True,Saturn.
+Longinus,Longinus,Lo,True,False,"Marked by the spear. If this member is NOT the first to act next round, they take 10% of their max health. If they act first, they take 10% of their current health plus their Saturn stacks instead."
+WindWall,Wind Wall,WW,False,False,"The next hit on Ravana is stopped, and part of it is turned into bonus damage for his next attack."
+Dominion,Dominion,Dm,False,False,Ravana's next damaging move restores part of his max health.
+Gale,Gale Unleashed,Ga,False,False,Ravana's tornado keeps hitting the whole party at the end of each round (the number is the rounds left).
+Chimera,Chimera,Cm,False,False,The Chimera is down but not gone: it rises again at half health when the count reaches 0.
+Ravana_Veil,Veil,Ve,False,False,"Ravana and the Chimera take 15% less damage and reflect 10% of damage back, for 3 rounds."
+Ravana_Omnichannel,Omnichannel,Om,False,False,Ravana's attack and defense are raised by 15% for 3 rounds. Does not stack.
+Ravana_WindsOfWar,Winds of War,WW,False,False,"Attack raised by 10% for 3 rounds. It affects everyone on the field, your party included."
+Ravana_Submission,Submission,Su,True,False,Ravana lowered this member's attack and defense by 15% for 3 rounds.
+SiriusMarks,Sirius's Marks,SM,True,False,"Each Mark lowers this enemy's damage by 1% (up to 25). At 25 Marks, Sirius's damaging moves execute it if it is below 5% health."
+SiriusBattleVeil,Veil,Ve,False,False,Sirius's veil: this member takes 15% less damage and reflects 10% of the damage they take back at the attacker.
+SiriusBattleVeilReflect,Veil,Ve,False,True,Veil reflect.
+SiriusWindsUnbound,Winds Unbound,WU,False,False,Sirius's attack is raised by 15%. Does not stack.
+SiriusWindsOfWar,Winds of War,WW,False,False,"Attack raised by 10%. Winds of War affects everyone, enemies included."
+SiriusSubmission,Submission,Su,True,False,Sirius lowered this enemy's attack and defense by 15%.
+MalkholmBattleRage,Rage,Rg,False,False,Mal'Kholm hits harder the more hurt he is: +0.25% damage for every 1% of missing health.
+MalkholmLastStand,Last Stand,LS,False,False,Mal'Kholm refused to fall: his defense is raised by 50% and all healing and shields on him are doubled for 3 rounds. Once per battle.
+MalkholmDoubleStrike,Hardened,Hd,False,False,Every Double Strike that lands both hits on one target gives Mal'Kholm +1.5% defense for the rest of the battle.
+MalkholmFreedom,Freedom,Fr,False,False,Defense raised by 7.5% per stack (up to 3). Every cast refreshes the rounds.
+MalkholmConfrontation,Confrontation,Co,False,False,Mal'Kholm stole 15% of an enemy's defense (the enemy shows the same box as a loss).
+MalkholmRevolutionEcho,Revolution echo,Re,False,False,"A share of last round's gains, repeated by Revolution."
+MalkholmUnity,Unity,Un,False,False,The Retribution order was completed under Unity: enemies deal less damage.
+HanuboySqueak,Squeak,Sq,False,False,Hanuboy's squeak raised this member's defense by 15%.
+HanuboyHarvest,Harvest,Ha,False,False,Hanuboy harvested his spawns: +3% damage for each spawn destroyed.
+Flower,Flowers,Fl,False,False,"Sprout flowers (the number shown): each heals every ally 2% of their max health per round. If an enemy hits Hanuboy, his oldest flower or mushroom takes the whole hit and breaks."
+Shroom,Mushrooms,Sh,False,False,Territory mushrooms (the number shown): each restores 8 mana to every ally per round. They break by taking a hit for Hanuboy.
+Tree,Blossom tree,Tr,False,False,The Blossom tree hurts every enemy each round and halves debuffs on your allies (the number is the rounds left).
+Proxy,Proxy,Px,False,False,"Proxy stacks (+1.2% damage each, up to 12). On even rounds Proxy suggests an action (shown after the colon). If Kalia's first action that round matches, she gains a stack. At 12 stacks Proxy freezes the boss's next 12 turns, once per battle."
+KaliaProxy,Proxy,Px,False,True,Proxy.
+KaliaProxyDecay,Proxy's curse,PC,True,False,"After Proxy's freeze, this enemy loses 1.2% attack and defense every round."
+Parry,Riposte,Rp,False,False,"Riposte is ready: the next enemy hit on Kalia is halved, 50% of it is sent back, and any debuff it carries is repelled."
+Sickle,Sever,Sv,False,False,Kalia's sickle is in the air and lands next round.
+KaliaSever,Severed,Sv,True,False,Kalia's Sever lowered this enemy's attack and defense by 12%. Does not stack.
+KaliaChaos,Chaos,Ch,False,False,A random boost from Kalia's Chaos.
+KaliaConcentration,Concentration,Cn,True,False,Kalia's Concentration lowered this enemy's defense by 12%.
+Sheltered,Sheltered,St,False,False,"Hanuboy's Shelter: if an enemy damages this member before your next turn, Hanuboy takes half of it."
+Song,Battlesong,Bs,False,False,Kalia's Battlesong: this member's next move against an enemy deals 12% more.
+BattlesongBoost,Battlesong,Bs,False,True,Battlesong boost.
+ItemDamage,Food (attack),IA,False,False,An item raised attack for a short while.
+ItemDefense,Food (defense),ID,False,False,An item raised defense for a short while.
+CompassMark,Compass mark,CM,True,False,Marked by the compass artifact: takes 20% more damage this round.

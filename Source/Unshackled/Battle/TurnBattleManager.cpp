@@ -1768,11 +1768,11 @@ bool ATurnBattleManager::TryPlayerMove(int32 MemberIndex, FName EntryName, int32
 	}
 	else if (bMoveFails)
 	{
-		ShowMessage(FString::Printf(TEXT("%s's %s fails"), *Member->DisplayName, *Move->DisplayName.ToString()), FColor::Orange);
+		ShowMoveMessage(FString::Printf(TEXT("%s's %s fails"), *Member->DisplayName, *Move->DisplayName.ToString()), FColor::Orange, EntryName, false);
 	}
 	else
 	{
-		ShowMessage(FString::Printf(TEXT("%s uses %s"), *Member->DisplayName, *Move->DisplayName.ToString()), FColor::Cyan);
+		ShowMoveMessage(FString::Printf(TEXT("%s uses %s"), *Member->DisplayName, *Move->DisplayName.ToString()), FColor::Cyan, EntryName, false);
 		Member->UseBattleMove(this, EntryName, Move, TargetIndex);
 	}
 	NotifyEnemiesAfterAction(MemberIndex, EntryName);
@@ -2029,13 +2029,119 @@ int32 ATurnBattleManager::PickTargetIndex(EBossTargetMode Mode) const
 }
 void ATurnBattleManager::ShowMessage(FString Text, FColor Color)
 {
+	ShowMoveMessage(Text, Color, NAME_None, false);
+}
+void ATurnBattleManager::ShowMoveMessage(FString Text, FColor Color, FName MoveId, bool bBossMove)
+{
+	FLinearColor MessageColor = FLinearColor(Color);
+	AddLogEntry(Text, MessageColor, MoveId, bBossMove);
 	AUnshackledHUD* Hud = AUnshackledHUD::FindPlayerHUD(this);
 	if (Hud == nullptr)
 	{
 		return;
 	}
-	FLinearColor MessageColor = FLinearColor(Color);
 	Hud->AddMessage(Text, MessageColor, MessageDuration);
+}
+void ATurnBattleManager::AddLogEntry(FString Text, FLinearColor Color, FName MoveId, bool bBossMove)
+{
+	LogTexts.Add(Text);
+	LogColors.Add(Color);
+	LogRounds.Add(Round);
+	LogMoveIds.Add(MoveId);
+	LogBossMoves.Add(bBossMove);
+	while (LogTexts.Num() > MaxLogEntries)
+	{
+		LogTexts.RemoveAt(0);
+		LogColors.RemoveAt(0);
+		LogRounds.RemoveAt(0);
+		LogMoveIds.RemoveAt(0);
+		LogBossMoves.RemoveAt(0);
+	}
+}
+FName ATurnBattleManager::FindBossMoveId(const FBossMoveRow* Move) const
+{
+	if (Move == nullptr)
+	{
+		return NAME_None;
+	}
+	if (BossMoveTable == nullptr)
+	{
+		return NAME_None;
+	}
+	TArray<FName> AllNames = BossMoveTable->GetRowNames();
+	for (int32 i = 0; i < AllNames.Num(); i++)
+	{
+		const FBossMoveRow* Row = BossMoveTable->FindRow<FBossMoveRow>(AllNames[i], TEXT("TurnBattleManager"), false);
+		if (Row == Move)
+		{
+			return AllNames[i];
+		}
+	}
+	return NAME_None;
+}
+int32 ATurnBattleManager::GetLogCount() const
+{
+	return LogTexts.Num();
+}
+FString ATurnBattleManager::GetLogText(int32 Index) const
+{
+	if (Index < 0)
+	{
+		return FString();
+	}
+	if (Index >= LogTexts.Num())
+	{
+		return FString();
+	}
+	return LogTexts[Index];
+}
+FLinearColor ATurnBattleManager::GetLogColor(int32 Index) const
+{
+	if (Index < 0)
+	{
+		return FLinearColor::White;
+	}
+	if (Index >= LogColors.Num())
+	{
+		return FLinearColor::White;
+	}
+	return LogColors[Index];
+}
+int32 ATurnBattleManager::GetLogRound(int32 Index) const
+{
+	if (Index < 0)
+	{
+		return 0;
+	}
+	if (Index >= LogRounds.Num())
+	{
+		return 0;
+	}
+	return LogRounds[Index];
+}
+FName ATurnBattleManager::GetLogMoveId(int32 Index) const
+{
+	if (Index < 0)
+	{
+		return NAME_None;
+	}
+	if (Index >= LogMoveIds.Num())
+	{
+		return NAME_None;
+	}
+	return LogMoveIds[Index];
+}
+bool ATurnBattleManager::IsLogBossMove(int32 Index) const
+{
+	if (Index < 0)
+	{
+		return false;
+	}
+	if (Index >= LogBossMoves.Num())
+	{
+		return false;
+	}
+	return LogBossMoves[Index];
 }
 void ATurnBattleManager::ShowBanner(FString Text, FLinearColor Color)
 {

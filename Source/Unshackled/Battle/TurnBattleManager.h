@@ -93,6 +93,16 @@ public:
 	bool IsMoveUnlocked(const FBattleMoveRow* Move) const;
 	int32 FindPartyIndex(APartyMemberCharacter* Member) const;
 	void ShowMessage(FString Text, FColor Color);
+	void ShowMoveMessage(FString Text, FColor Color, FName MoveId, bool bBossMove);
+	FName FindBossMoveId(const FBossMoveRow* Move) const;
+	int32 GetLogCount() const;
+	FString GetLogText(int32 Index) const;
+	FLinearColor GetLogColor(int32 Index) const;
+	int32 GetLogRound(int32 Index) const;
+	FName GetLogMoveId(int32 Index) const;
+	bool IsLogBossMove(int32 Index) const;
+	UPROPERTY(EditAnywhere, Category = "Battle")
+	int32 MaxLogEntries = 300;
 	void GrantExtraActionNextRound(APartyMemberCharacter* Member);
 	void SkipBossTurns(int32 Count);
 	void NegateBossTurns(int32 Count);
@@ -215,6 +225,11 @@ private:
 	int32 MenuMemberIndex = 0;
 	int32 MenuActionIndex = 0;
 	int32 MenuCommandIndex = 0;
+	TArray<FString> LogTexts;
+	TArray<FLinearColor> LogColors;
+	TArray<int32> LogRounds;
+	TArray<FName> LogMoveIds;
+	TArray<bool> LogBossMoves;
 	FName AttackEntry = NAME_None;
 	FName ChosenEntry = NAME_None;
 	EBattleMenuStage ReturnStage = EBattleMenuStage::PickCommand;
@@ -321,6 +336,7 @@ private:
 	UUnshackledGameInstance* GetUnshackledGameInstance() const;
 	void BuildItemEntries();
 	void ConfirmCommand();
+	void AddLogEntry(FString Text, FLinearColor Color, FName MoveId, bool bBossMove);
 	void ChooseEntry(FName EntryName);
 	bool HasUsableItems() const;
 	void StartItemPick();

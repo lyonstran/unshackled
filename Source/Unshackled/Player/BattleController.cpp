@@ -49,6 +49,10 @@ void ABattleController::SetupInputComponent()
 	{
 		Input->BindAction(InfoAction, ETriggerEvent::Started, this, &ABattleController::ToggleCharacterInfo);
 	}
+	if (LogAction != nullptr)
+	{
+		Input->BindAction(LogAction, ETriggerEvent::Started, this, &ABattleController::ToggleLog);
+	}
 }
 ATurnBattleManager* ABattleController::FindManager() const
 {
@@ -156,6 +160,11 @@ void ABattleController::Navigate(const FInputActionValue& Value)
 		}
 	}
 	bNavigateLatched = true;
+	if (bLogOpen)
+	{
+		StepLog(Horizontal, Vertical);
+		return;
+	}
 	ATurnBattleManager* Manager = FindManager();
 	if (Manager != nullptr)
 	{
@@ -194,6 +203,10 @@ void ABattleController::Confirm(const FInputActionValue& Value)
 	{
 		return;
 	}
+	if (bLogOpen)
+	{
+		return;
+	}
 	ATurnBattleManager* Manager = FindManager();
 	if (Manager != nullptr)
 	{
@@ -215,6 +228,11 @@ void ABattleController::Back(const FInputActionValue& Value)
 	if (IsCharacterInfoOpen())
 	{
 		CharacterInfo->Back();
+		return;
+	}
+	if (bLogOpen)
+	{
+		bLogOpen = false;
 		return;
 	}
 	ATurnBattleManager* Manager = FindManager();
@@ -239,9 +257,106 @@ void ABattleController::TogglePause(const FInputActionValue& Value)
 		CharacterInfo->Close();
 		return;
 	}
+	if (bLogOpen)
+	{
+		bLogOpen = false;
+		return;
+	}
 	if (GameMenu != nullptr)
 	{
 		GameMenu->TogglePauseMenu();
+	}
+}
+bool ABattleController::IsLogOpen() const
+{
+	return bLogOpen;
+}
+int32 ABattleController::GetLogSelectedIndex(int32 LogCount) const
+{
+	if (LogCount <= 0)
+	{
+		return -1;
+	}
+	if (bLogFollowsNewest)
+	{
+		return LogCount - 1;
+	}
+	if (LogSelectedIndex >= LogCount)
+	{
+		return LogCount - 1;
+	}
+	if (LogSelectedIndex < 0)
+	{
+		return 0;
+	}
+	return LogSelectedIndex;
+}
+void ABattleController::ToggleLog(const FInputActionValue& Value)
+{
+	if (IsDialoguePlaying())
+	{
+		return;
+	}
+	if (IsGameMenuOpen())
+	{
+		return;
+	}
+	if (IsCharacterInfoOpen())
+	{
+		return;
+	}
+	if (bLogOpen)
+	{
+		bLogOpen = false;
+		return;
+	}
+	bLogOpen = true;
+	bLogFollowsNewest = true;
+}
+void ABattleController::StepLog(int32 Horizontal, int32 Vertical)
+{
+	ATurnBattleManager* Manager = FindManager();
+	if (Manager == nullptr)
+	{
+		return;
+	}
+	int32 Count = Manager->GetLogCount();
+	if (Count <= 0)
+	{
+		return;
+	}
+	int32 Current = GetLogSelectedIndex(Count);
+	int32 Step = 0;
+	if (Vertical > 0)
+	{
+		Step = -1;
+	}
+	if (Vertical < 0)
+	{
+		Step = 1;
+	}
+	if (Horizontal < 0)
+	{
+		Step = -LogPageStep;
+	}
+	if (Horizontal > 0)
+	{
+		Step = LogPageStep;
+	}
+	int32 NewIndex = Current + Step;
+	if (NewIndex < 0)
+	{
+		NewIndex = 0;
+	}
+	if (NewIndex > Count - 1)
+	{
+		NewIndex = Count - 1;
+	}
+	LogSelectedIndex = NewIndex;
+	bLogFollowsNewest = false;
+	if (NewIndex == Count - 1)
+	{
+		bLogFollowsNewest = true;
 	}
 }
 void ABattleController::ToggleCharacterInfo(const FInputActionValue& Value)
@@ -263,6 +378,7 @@ void ABattleController::ToggleCharacterInfo(const FInputActionValue& Value)
 		CharacterInfo->Close();
 		return;
 	}
+	bLogOpen = false;
 	ATurnBattleManager* Manager = FindManager();
 	if (Manager == nullptr)
 	{

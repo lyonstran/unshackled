@@ -34,6 +34,12 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* InfoAction;
 	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* LogAction;
+	UPROPERTY(EditAnywhere, Category = "Battle Log")
+	int32 LogPageStep = 10;
+	bool IsLogOpen() const;
+	int32 GetLogSelectedIndex(int32 LogCount) const;
+	UPROPERTY(EditAnywhere, Category = "Input")
 	float PressThreshold = 0.5f;
 	UPROPERTY(EditAnywhere, Category = "Input")
 	float ReleaseThreshold = 0.3f;
@@ -42,6 +48,9 @@ protected:
 	virtual void SetupInputComponent() override;
 private:
 	bool bNavigateLatched = false;
+	bool bLogOpen = false;
+	bool bLogFollowsNewest = true;
+	int32 LogSelectedIndex = 0;
 	ATurnBattleManager* FindManager() const;
 	bool IsGameMenuOpen() const;
 	bool IsDialoguePlaying() const;
@@ -53,4 +62,6 @@ private:
 	void Back(const FInputActionValue& Value);
 	void TogglePause(const FInputActionValue& Value);
 	void ToggleCharacterInfo(const FInputActionValue& Value);
+	void ToggleLog(const FInputActionValue& Value);
+	void StepLog(int32 Horizontal, int32 Vertical);
 };
