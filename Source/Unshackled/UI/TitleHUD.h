@@ -9,19 +9,15 @@ class UNSHACKLED_API ATitleHUD : public AUnshackledHUD
 public:
 	ATitleHUD();
 	UPROPERTY(EditAnywhere, Category = "Title")
-	FString GameTitle = TEXT("UNSHACKLED");
+	FString GameTitle = TEXT("Unshackled");
 	UPROPERTY(EditAnywhere, Category = "Title")
-	FString Subtitle = TEXT("placeholder title screen");
+	float TitleScale = 8.0f;
 	UPROPERTY(EditAnywhere, Category = "Title")
-	float TitleScale = 5.0f;
+	float TitleTopFraction = 0.18f;
 	UPROPERTY(EditAnywhere, Category = "Title")
-	float SubtitleScale = 1.3f;
+	FLinearColor TitleColor = FLinearColor(1.0f, 0.85f, 0.2f, 1.0f);
 	UPROPERTY(EditAnywhere, Category = "Title")
-	float TitleTopFraction = 0.12f;
-	UPROPERTY(EditAnywhere, Category = "Title")
-	float SubtitleGap = 90.0f;
-	UPROPERTY(EditAnywhere, Category = "Title")
-	FLinearColor BackgroundColor = FLinearColor(0.04f, 0.03f, 0.07f, 1.0f);
+	FLinearColor BackgroundColor = FLinearColor(0.0f, 0.0f, 0.0f, 1.0f);
 protected:
 	virtual void DrawExtraHUD() override;
 };

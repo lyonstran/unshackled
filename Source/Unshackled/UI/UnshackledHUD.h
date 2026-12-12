@@ -87,6 +87,8 @@ public:
         UPROPERTY(EditAnywhere, Category = "Game Menu")
         float MenuHintScale = 1.0f;
         UPROPERTY(EditAnywhere, Category = "Game Menu")
+        float MenuQuestionScale = 1.5f;
+        UPROPERTY(EditAnywhere, Category = "Game Menu")
         float MenuRowHeight = 36.0f;
         UPROPERTY(EditAnywhere, Category = "Game Menu")
         float MenuPanelWidth = 360.0f;
@@ -175,7 +177,7 @@ public:
         UPROPERTY(EditAnywhere, Category = "Dialogue")
         float TutorialTopFraction = 0.18f;
         UPROPERTY(EditAnywhere, Category = "Dialogue")
-        float CrawlTextScale = 1.6f;
+        float CrawlTextScale = 3.0f;
         UPROPERTY(EditAnywhere, Category = "Dialogue")
         float CrawlWidthFraction = 0.6f;
         UPROPERTY(EditAnywhere, Category = "Dialogue")

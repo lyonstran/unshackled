@@ -86,6 +86,7 @@ void UGameMenuComponent::BuildOptions()
 	{
 		Options.Add(EGameMenuOption::Continue);
 		Options.Add(EGameMenuOption::NewGame);
+		Options.Add(EGameMenuOption::Credits);
 		Options.Add(EGameMenuOption::ExitGame);
 		return;
 	}
@@ -300,6 +301,11 @@ void UGameMenuComponent::RunOption(EGameMenuOption Option)
 		SaveFromMenu();
 		return;
 	}
+	if (Option == EGameMenuOption::Credits)
+	{
+		PlayCredits();
+		return;
+	}
 	UUnshackledGameInstance* GameInstanceRef = GetUnshackledGameInstance();
 	if (GameInstanceRef == nullptr)
 	{
@@ -352,6 +358,26 @@ void UGameMenuComponent::StartNewGameWithIntro(UUnshackledGameInstance* GameInst
 	}
 	GameInstanceRef->OpenOverworld();
 }
+void UGameMenuComponent::PlayCredits()
+{
+	UDialogueComponent* Dialogue = nullptr;
+	AActor* Owner = GetOwner();
+	if (Owner != nullptr)
+	{
+		Dialogue = Owner->FindComponentByClass<UDialogueComponent>();
+	}
+	if (Dialogue == nullptr)
+	{
+		StatusText = TEXT("No dialogue component for the credits");
+		return;
+	}
+	StatusText = TEXT("");
+	bool bStarted = Dialogue->PlayScene(CreditsSceneId);
+	if (!bStarted)
+	{
+		StatusText = TEXT("No credits scene in DT_Dialogue");
+	}
+}
 void UGameMenuComponent::SaveFromMenu()
 {
 	UUnshackledGameInstance* GameInstanceRef = GetUnshackledGameInstance();
@@ -400,6 +426,10 @@ FString UGameMenuComponent::GetOptionLabel(int32 Index) const
 	if (Option == EGameMenuOption::NewGame)
 	{
 		return TEXT("New Game");
+	}
+	if (Option == EGameMenuOption::Credits)
+	{
+		return TEXT("Credits");
 	}
 	if (Option == EGameMenuOption::Resume)
 	{

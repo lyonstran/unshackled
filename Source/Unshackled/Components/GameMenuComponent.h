@@ -14,6 +14,7 @@ enum class EGameMenuOption : uint8
 {
 	Continue,
 	NewGame,
+	Credits,
 	Resume,
 	Save,
 	QuitToTitle,
@@ -35,6 +36,8 @@ public:
 	float PressThreshold = 0.5f;
 	UPROPERTY(EditAnywhere, Category = "Menu")
 	float ReleaseThreshold = 0.3f;
+	UPROPERTY(EditAnywhere, Category = "Menu")
+	FName CreditsSceneId = FName("Credits");
 	void OpenMenu();
 	void CloseMenu();
 	void TogglePauseMenu();
@@ -71,6 +74,7 @@ private:
 	void RunOption(EGameMenuOption Option);
 	void SaveFromMenu();
 	void StartNewGameWithIntro(UUnshackledGameInstance* GameInstanceRef);
+	void PlayCredits();
 	void AddMenuInput();
 	void RemoveMenuInput();
 	APlayerController* GetOwnerController() const;

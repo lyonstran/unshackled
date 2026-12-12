@@ -755,7 +755,7 @@ void AUnshackledHUD::DrawMenuRows(UGameMenuComponent* GameMenu, float CenterX, f
 void AUnshackledHUD::DrawConfirmRows(UGameMenuComponent* GameMenu, float CenterX, float Top)
 {
         FLinearColor QuestionColor = FLinearColor(1.0f, 0.85f, 0.4f, 1.0f);
-        DrawMenuText(GameMenu->GetConfirmQuestion(), QuestionColor, CenterX, Top, MenuOptionScale);
+        DrawMenuText(GameMenu->GetConfirmQuestion(), QuestionColor, CenterX, Top, MenuQuestionScale);
         bool bYesSelected = GameMenu->IsConfirmYesSelected();
         float YesTop = Top + (MenuRowHeight * 1.5f);
         float NoTop = Top + (MenuRowHeight * 2.5f);
