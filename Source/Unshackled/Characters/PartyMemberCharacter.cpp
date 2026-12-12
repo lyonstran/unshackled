@@ -12,6 +12,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 APartyMemberCharacter::APartyMemberCharacter()
 {
         CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
@@ -46,6 +47,7 @@ void APartyMemberCharacter::Tick(float DeltaTime)
         Super::Tick(DeltaTime);
         UpdateGroundCooldown(DeltaTime);
         TickItemShield(DeltaTime);
+        UpdateLastMoveDirection();
         if (bIsGrounded)
         {
                 DrainGroundedMana(DeltaTime);
@@ -451,16 +453,140 @@ void APartyMemberCharacter::FollowLeader()
         {
                 return;
         }
-        FVector VectorToLeader = LeaderPawn->GetActorLocation() - GetActorLocation();
-        VectorToLeader.Z = 0.0f;
-        float DistanceToLeader = VectorToLeader.Size();
-        if (DistanceToLeader > FollowDistance)
+        FVector SlotLocation = GetFollowSlotLocation(LeaderPawn);
+        FVector VectorToSlot = SlotLocation - GetActorLocation();
+        VectorToSlot.Z = 0.0f;
+        float DistanceToSlot = VectorToSlot.Size();
+        float StopDistance = FollowArriveRadius + GetBrakingDistance();
+        if (DistanceToSlot > StopDistance)
         {
-                FVector DirectionToLeader = VectorToLeader;
-                DirectionToLeader.Normalize();
-                FVector2D MoveInput = FVector2D(DirectionToLeader.Y, DirectionToLeader.X);
+                FVector DirectionToSlot = VectorToSlot;
+                DirectionToSlot.Normalize();
+                FVector2D MoveInput = FVector2D(DirectionToSlot.Y, DirectionToSlot.X);
                 MoveCharacter(MoveInput);
         }
+}
+void APartyMemberCharacter::UpdateLastMoveDirection()
+{
+        FVector FlatVelocity = GetVelocity();
+        FlatVelocity.Z = 0.0f;
+        if (FlatVelocity.Size() < MovingSpeedThreshold)
+        {
+                return;
+        }
+        FlatVelocity.Normalize();
+        LastMoveDirection = FlatVelocity;
+}
+FVector APartyMemberCharacter::GetLastMoveDirection() const
+{
+        return LastMoveDirection;
+}
+FVector APartyMemberCharacter::GetFollowSlotLocation(APawn* LeaderPawn) const
+{
+        FVector LeaderDirection = FVector(0.0f, 1.0f, 0.0f);
+        APartyMemberCharacter* LeaderMember = Cast<APartyMemberCharacter>(LeaderPawn);
+        if (LeaderMember != nullptr)
+        {
+                LeaderDirection = LeaderMember->GetLastMoveDirection();
+        }
+        int32 SlotIndex = GetFollowSlotIndex(LeaderPawn);
+        int32 FollowerCount = CountFollowers(LeaderPawn);
+        float BackDistance = FollowDistance;
+        float SideDistance = 0.0f;
+        if (FollowerCount > 1)
+        {
+                if (SlotIndex == 0)
+                {
+                        SideDistance = -FollowSideOffset;
+                }
+                if (SlotIndex == 1)
+                {
+                        SideDistance = FollowSideOffset;
+                }
+        }
+        if (SlotIndex >= 2)
+        {
+                BackDistance = FollowDistance + (FollowRowGap * (SlotIndex - 1));
+        }
+        FVector BehindDirection = LeaderDirection * -1.0f;
+        FVector SideDirection = FVector(-LeaderDirection.Y, LeaderDirection.X, 0.0f);
+        FVector SlotLocation = LeaderPawn->GetActorLocation();
+        SlotLocation = SlotLocation + (BehindDirection * BackDistance);
+        SlotLocation = SlotLocation + (SideDirection * SideDistance);
+        SlotLocation.Z = GetActorLocation().Z;
+        return SlotLocation;
+}
+int32 APartyMemberCharacter::GetFollowSlotIndex(APawn* LeaderPawn) const
+{
+        AUnshackledPlayerController* LeaderController = Cast<AUnshackledPlayerController>(LeaderPawn->GetController());
+        if (LeaderController == nullptr)
+        {
+                return 0;
+        }
+        int32 SlotIndex = 0;
+        for (int32 i = 0; i < LeaderController->GetPartyCount(); i++)
+        {
+                APartyMemberCharacter* Member = LeaderController->GetPartyMember(i);
+                if (Member == this)
+                {
+                        return SlotIndex;
+                }
+                if (IsSlotFollower(Member, LeaderPawn))
+                {
+                        SlotIndex = SlotIndex + 1;
+                }
+        }
+        return SlotIndex;
+}
+int32 APartyMemberCharacter::CountFollowers(APawn* LeaderPawn) const
+{
+        AUnshackledPlayerController* LeaderController = Cast<AUnshackledPlayerController>(LeaderPawn->GetController());
+        if (LeaderController == nullptr)
+        {
+                return 1;
+        }
+        int32 FollowerCount = 0;
+        for (int32 i = 0; i < LeaderController->GetPartyCount(); i++)
+        {
+                APartyMemberCharacter* Member = LeaderController->GetPartyMember(i);
+                if (IsSlotFollower(Member, LeaderPawn))
+                {
+                        FollowerCount = FollowerCount + 1;
+                }
+        }
+        return FollowerCount;
+}
+bool APartyMemberCharacter::IsSlotFollower(APartyMemberCharacter* Member, APawn* LeaderPawn) const
+{
+        if (Member == nullptr)
+        {
+                return false;
+        }
+        if (Member == LeaderPawn)
+        {
+                return false;
+        }
+        if (!Member->IsFollowing())
+        {
+                return false;
+        }
+        if (Member->Health->IsDead())
+        {
+                return false;
+        }
+        return true;
+}
+float APartyMemberCharacter::GetBrakingDistance() const
+{
+        float Braking = GetCharacterMovement()->BrakingDecelerationFlying;
+        if (Braking <= 0.0f)
+        {
+                return 0.0f;
+        }
+        FVector FlatVelocity = GetVelocity();
+        FlatVelocity.Z = 0.0f;
+        float Speed = FlatVelocity.Size();
+        return (Speed * Speed) / (2.0f * Braking);
 }
 void APartyMemberCharacter::Die()
 {

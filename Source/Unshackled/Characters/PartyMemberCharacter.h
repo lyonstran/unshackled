@@ -17,6 +17,7 @@ public:
         virtual void Tick(float DeltaTime) override;
         void SetFollowing(bool bShouldFollow);
         bool IsFollowing() const;
+        FVector GetLastMoveDirection() const;
         bool IsGrounded() const;
         bool IsInTurnBattle() const;
         bool CanBeGrounded() const;
@@ -53,7 +54,15 @@ public:
         UPROPERTY(EditAnywhere, Category = "Game Over")
         float GameOverDelay = 2.0f;
         UPROPERTY(EditAnywhere, Category = "Party")
-        float FollowDistance = 150.0f;
+        float FollowDistance = 170.0f;
+        UPROPERTY(EditAnywhere, Category = "Party")
+        float FollowSideOffset = 90.0f;
+        UPROPERTY(EditAnywhere, Category = "Party")
+        float FollowRowGap = 150.0f;
+        UPROPERTY(EditAnywhere, Category = "Party")
+        float FollowArriveRadius = 20.0f;
+        UPROPERTY(EditAnywhere, Category = "Party")
+        float MovingSpeedThreshold = 50.0f;
         UPROPERTY(EditAnywhere, Category = "Party")
         FString DisplayName = TEXT("Ally");
         UPROPERTY(EditAnywhere, Category = "Party")
@@ -80,6 +89,12 @@ protected:
         ATurnBattleManager* FindBattleManager() const;
         void ShowBattleMessage(FString Text, FColor Color);
         void FollowLeader();
+        void UpdateLastMoveDirection();
+        FVector GetFollowSlotLocation(APawn* LeaderPawn) const;
+        int32 GetFollowSlotIndex(APawn* LeaderPawn) const;
+        int32 CountFollowers(APawn* LeaderPawn) const;
+        bool IsSlotFollower(APartyMemberCharacter* Member, APawn* LeaderPawn) const;
+        float GetBrakingDistance() const;
         void UpdateGroundCooldown(float DeltaTime);
         void DrainGroundedMana(float DeltaTime);
         bool RollEnemyAttackFails();
@@ -91,6 +106,7 @@ protected:
         float ItemShieldSecondsLeft = 0.0f;
         int32 ItemShieldRoundsLeft = 0;
         bool bIsFollowing = false;
+        FVector LastMoveDirection = FVector(0.0f, 1.0f, 0.0f);
         bool bIsGrounded = false;
         float GroundCooldownRemaining = 0.0f;
         UPROPERTY()
