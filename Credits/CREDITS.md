@@ -79,4 +79,4 @@ Press Start 2P by CodeMan38 (cody@zone38.net), https://fonts.google.com/specimen
 
 ## Drawn by the developer
 
-Hanuboy's in-game sprite (hamster with a ball and chain) and the two boss room backgrounds were drawn by hand in Aseprite for this project.
+Hanuboy's in-game sprite (Pika with a ball and chain) and the two boss room backgrounds were drawn by hand in Aseprite for this project.
