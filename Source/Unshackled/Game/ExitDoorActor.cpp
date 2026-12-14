@@ -47,7 +47,8 @@ void AExitDoorActor::BeginPlay()
 		EnableInput(Controller);
 		if (InputComponent != nullptr)
 		{
-			InputComponent->BindKey(EKeys::E, IE_Pressed, this, &AExitDoorActor::TryUseDoor);
+			FInputKeyBinding& InteractBinding = InputComponent->BindKey(EKeys::E, IE_Pressed, this, &AExitDoorActor::TryUseDoor);
+			InteractBinding.bConsumeInput = false;
 		}
 	}
 }

@@ -78,7 +78,8 @@ void ARecruitPointActor::BeginPlay()
 		EnableInput(Controller);
 		if (InputComponent != nullptr)
 		{
-			InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARecruitPointActor::TryRecruit);
+			FInputKeyBinding& InteractBinding = InputComponent->BindKey(EKeys::E, IE_Pressed, this, &ARecruitPointActor::TryRecruit);
+			InteractBinding.bConsumeInput = false;
 		}
 	}
 }
